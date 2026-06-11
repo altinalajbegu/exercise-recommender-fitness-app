@@ -232,3 +232,65 @@ the clavicular fibers do.
 
 **upright_row** — added brachialis secondary, consistent with every
 other elbow-flexion-under-pronated-grip movement in the database.
+
+---
+
+## ARMS — BICEPS + TRICEPS (18 entries) — audited 2026-06-10
+
+### Biceps (9 entries)
+
+| Exercise | Verdict | Change |
+|---|---|---|
+| barbell_curl | ✓ | — |
+| ez_bar_curl | ✏️ | + forearms secondary |
+| dumbbell_curl | ✏️ | + forearms secondary |
+| incline_dumbbell_curl | ✏️ | + brachialis secondary |
+| preacher_curl | ✓ | — |
+| hammer_curl | ✓ | — |
+| cable_curl | ✏️ | + brachialis secondary |
+| spider_curl | ✓ | — |
+| concentration_curl | ✓ | — |
+
+**Curls** — ExRx lists brachialis as a synergist for every elbow-flexion
+curl and forearms (brachioradialis/wrist flexors) for supinated barbell
+work. Filled the gaps so all curls tag brachialis (it flexes the elbow
+regardless of forearm position) and free-weight supinated curls tag
+forearms. Did NOT add forearms to cable/preacher (forearm involvement is
+minimal when the path is supported or the load line is constant).
+Long-vs-short head bias (incline = long, preacher/spider/cable = short)
+is biomechanically sound — shoulder position determines which head is
+lengthened — and left intact.
+
+### Triceps (9 entries, incl. close_grip & jm_press)
+
+| Exercise | Verdict | Change |
+|---|---|---|
+| close_grip_bench_press | ✏️ | + triceps_long_head secondary |
+| tricep_pushdown | ✓ | — |
+| rope_pushdown | ✓ | — |
+| overhead_tricep_extension | ✏️ | + triceps_medial_head secondary |
+| cable_overhead_tricep_extension | ✏️ | + triceps_medial_head secondary |
+| skull_crusher | ✏️ | + triceps_medial_head secondary |
+| jm_press | ✓ | — |
+| cross_body_hammer | ✓ | — |
+
+**pushdowns** — kept lateral primary / medial secondary. The long head
+is shortened at the shoulder (arm at side) and contributes least; ExRx
+lists all three but our two-tier split reflects the real bias. Left as-is.
+
+**overhead & skull extensions** — were missing the medial head. Maeo
+2023 (overhead vs neutral elbow extension, 12-wk hypertrophy) found the
+medial AND lateral heads grew 1.4× more in the overhead position
+alongside the long head's 1.5×. The medial head is a workhorse in all
+elbow extension regardless of shoulder angle — its omission understated
+these as long+lateral-only. Added medial secondary.
+
+**close_grip_bench_press** — added long_head secondary. It's still a
+press (shoulder flexion shortens the long head somewhat), but the
+heavier loading vs. isolation extensions means meaningful long-head
+stimulus; ExRx lists all three triceps heads. Lateral+medial stay
+primary (the press's main extensors).
+
+**jm_press** — already tags all three heads primary. Correct for a
+hybrid that loads the long head (skull-crusher component) and the
+short-moment-arm heads (close-grip component) hard. Kept.

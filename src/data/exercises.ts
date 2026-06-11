@@ -644,6 +644,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'biceps_long_head', level: 'primary' },
       { muscle: 'biceps_short_head', level: 'primary' },
       { muscle: 'brachialis', level: 'secondary' },
+      { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['ez_bar'],
     alternativeIds: ['barbell_curl', 'dumbbell_curl'],
@@ -659,6 +660,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'biceps_long_head', level: 'primary' },
       { muscle: 'biceps_short_head', level: 'primary' },
       { muscle: 'brachialis', level: 'secondary' },
+      { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
     alternativeIds: ['barbell_curl', 'incline_dumbbell_curl'],
@@ -672,6 +674,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'biceps_long_head', level: 'primary' },
       { muscle: 'biceps_short_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
     alternativeIds: ['dumbbell_curl', 'cable_curl'],
@@ -716,6 +719,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'biceps_short_head', level: 'primary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['barbell_curl', 'dumbbell_curl'],
@@ -733,6 +737,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'triceps_lateral_head', level: 'primary' },
       { muscle: 'triceps_medial_head', level: 'primary' },
+      { muscle: 'triceps_long_head', level: 'secondary' },
       { muscle: 'mid_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
     ],
@@ -775,6 +780,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'triceps_long_head', level: 'primary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
     alternativeIds: ['cable_overhead_tricep_extension', 'skull_crusher'],
@@ -789,6 +795,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'triceps_long_head', level: 'primary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['overhead_tricep_extension', 'skull_crusher'],
@@ -802,6 +809,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'triceps_long_head', level: 'primary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['ez_bar', 'bench_flat'],
     alternativeIds: ['overhead_tricep_extension', 'cable_overhead_tricep_extension'],
