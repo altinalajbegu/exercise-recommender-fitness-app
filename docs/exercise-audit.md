@@ -99,3 +99,84 @@ delt is antagonist, not synergist.
 
 **pushup** — matches ExRx (≈ bench press classification + core
 stabilization). Triceps standardized; `rectus_abdominis` tertiary kept.
+
+---
+
+## BACK + HINGE (21 entries) — audited 2026-06-10
+
+| Exercise | Verdict | Change |
+|---|---|---|
+| deadlift | ✏️ | hamstrings primary→secondary; + quads secondary |
+| pullup | ✏️ | + brachialis secondary; rear_delts tertiary→secondary |
+| chinup | ✏️ | biceps primary→secondary; + rhomboids, mid_traps, rear_delts secondary |
+| lat_pulldown | ✏️ | + brachialis, rear_delts secondary |
+| barbell_row | ✏️ | + brachialis secondary |
+| chest_supported_row | ✏️ | + brachialis secondary |
+| seated_cable_row | ✏️ | lats secondary→primary; + brachialis secondary |
+| t_bar_row | ✏️ | + brachialis secondary |
+| single_arm_dumbbell_row | ✏️ | + brachialis, rear_delts secondary |
+| face_pull | ✓ | — |
+| straight_arm_pulldown | ✏️ | + triceps_long_head secondary (merged from duplicate) |
+| shrug / barbell_shrug | ✓ | — |
+| reverse_pec_deck | ✓ | — |
+| romanian_deadlift | ✏️ | + forearms secondary |
+| kelso_shrug | ✓ | — |
+| meadows_row | ✏️ | + brachialis secondary |
+| rack_pull | ✏️ | lats primary→secondary; + upper_traps, hamstrings secondary |
+| inverted_row | ✏️ | + brachialis secondary |
+| good_morning | ✏️ | erectors primary→secondary |
+| cable_pullover | 🗑 | duplicate of straight_arm_pulldown |
+| back_extension / dumbbell_pullover | ✓ | — |
+
+### Rationale
+
+**deadlift** — ExRx: target gluteus maximus; synergists quadriceps,
+adductor magnus, hamstrings (top half); erector spinae is a *stabilizer*
+(isometric). Two changes: hamstrings demoted to secondary (they barely
+change length — hip extends while knee extends; RDL is the hamstring
+deadlift), quads added secondary (knee extension off the floor is real).
+**Documented deviation from ExRx:** erectors kept PRIMARY despite
+stabilizer classification — heavy isometric loading demonstrably grows
+erectors, and demoting them would make the app claim deadlifts don't
+train the low back, which fails the sanity test. Same reasoning keeps
+lats/traps secondary (isometric but heavily loaded).
+
+**vertical pulls (pullup, chinup, lat_pulldown)** — ExRx synergists
+include brachialis, posterior deltoid, rhomboids, traps for all of
+these; our entries were inconsistent. Brachialis matters most in
+pronated grips (biceps is mechanically disadvantaged when pronated).
+Chinup's biceps-as-PRIMARY demoted to secondary: per our own scheme
+definition, primary = the joint action the exercise is designed around,
+and a chinup is designed around shoulder extension/adduction. EMG shows
+chinup biceps activation rivals curls — the note preserves that coaching
+point — but Youdas 2010 found pullup-vs-chinup biceps differences
+smaller than gym folklore claims. Also filled in the upper-back
+secondaries that pullup had but chinup mysteriously lacked.
+
+**rows** — all rows gained `brachialis` secondary (elbow flexion under
+load in every row; ExRx lists it consistently). seated_cable_row's lats
+promoted to primary: the narrow neutral-grip row pulls into shoulder
+extension, the lat's strongest line — Lehman 2004 EMG shows lat
+activation comparable to pulldowns. The chest-supported row keeps its
+upper-back bias (elbows-out path).
+
+**rack_pull** — lats demoted from primary (isometric, same logic as
+deadlift but lats don't pass the deviation test there either — they
+never primary in any deadlift variant). Added upper_traps and hamstrings
+secondary: above-knee pulls are famously a trap loader, and the hip
+extension top half still involves hamstrings per ExRx.
+
+**good_morning** — brought in line with romanian_deadlift (same hinge
+pattern, same muscle behavior): hamstrings + glutes primary, erectors
+secondary (isometric). Having RDL and GM disagree on erector level was
+an internal inconsistency.
+
+**romanian_deadlift** — added forearms secondary per curation principle
+#3's own carve-out ("deadlifts at high load"); the conventional deadlift
+entry already had it and RDL grip demand is comparable.
+
+**straight-arm pulldown duplicate** — `cable_pullover` ("Straight-Arm
+Cable Pullover") is the same movement as `straight_arm_pulldown`,
+referenced by nothing. Its better tag (triceps_long_head secondary —
+shoulder extension with locked elbow loads the long head, consistent
+with dumbbell_pullover) merged into the surviving entry.
