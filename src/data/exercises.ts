@@ -52,6 +52,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'mid_chest', level: 'primary' },
       { muscle: 'lower_chest', level: 'secondary' },
+      { muscle: 'upper_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
       { muscle: 'triceps_medial_head', level: 'secondary' },
@@ -68,8 +69,10 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'intermediate',
     activations: [
       { muscle: 'upper_chest', level: 'primary' },
+      { muscle: 'mid_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['barbell', 'bench_incline'],
     alternativeIds: ['incline_dumbbell_press', 'low_to_high_cable_fly'],
@@ -83,8 +86,10 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'upper_chest', level: 'primary' },
+      { muscle: 'mid_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
     alternativeIds: ['incline_barbell_press', 'low_to_high_cable_fly'],
@@ -98,8 +103,10 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'mid_chest', level: 'primary' },
+      { muscle: 'lower_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_flat'],
     alternativeIds: ['barbell_bench_press', 'machine_chest_press'],
@@ -112,7 +119,10 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'intermediate',
     activations: [
       { muscle: 'lower_chest', level: 'primary' },
+      { muscle: 'mid_chest', level: 'secondary' },
+      { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['barbell', 'bench_decline'],
     alternativeIds: ['dip', 'cable_crossover_high_to_low'],
@@ -142,8 +152,10 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'mid_chest', level: 'primary' },
+      { muscle: 'lower_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['machine'],
     alternativeIds: ['dumbbell_bench_press', 'barbell_bench_press'],
@@ -157,6 +169,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'mid_chest', level: 'primary' },
+      { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['pec_deck'],
@@ -170,6 +183,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'upper_chest', level: 'primary' },
+      { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['incline_dumbbell_press', 'cable_fly_mid'],
@@ -183,6 +197,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'lower_chest', level: 'primary' },
+      { muscle: 'mid_chest', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['dip', 'decline_press'],
@@ -197,6 +212,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'mid_chest', level: 'primary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
       { muscle: 'rectus_abdominis', level: 'tertiary' },
     ],
     equipment: ['bodyweight'],
@@ -210,6 +226,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'mid_chest', level: 'primary' },
+      { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['machine'],
     alternativeIds: ['cable_fly_mid'],
@@ -1261,19 +1278,8 @@ export const EXERCISES: Exercise[] = [
     alternativeIds: ['straight_arm_pulldown'],
     notes: 'Crosses chest and back work — useful filler when both regions are partial',
   },
-  {
-    id: 'high_to_low_cable_fly',
-    name: 'High-to-Low Cable Fly',
-    type: 'isolation',
-    pattern: 'isolation',
-    difficulty: 'beginner',
-    activations: [
-      { muscle: 'lower_chest', level: 'primary' },
-      { muscle: 'mid_chest', level: 'secondary' },
-    ],
-    equipment: ['cable'],
-    alternativeIds: ['cable_fly_mid', 'low_to_high_cable_fly'],
-  },
+  // NOTE: 'high_to_low_cable_fly' was removed in the 2026-06 audit —
+  // it duplicated 'cable_crossover_high_to_low'. See docs/exercise-audit.md.
 
   // CORE — ab wheel, dragon flag (brutal isolations)
   {
@@ -1304,6 +1310,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lower_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['machine'],
     alternativeIds: ['barbell_bench_press', 'dumbbell_bench_press', 'machine_chest_press'],
