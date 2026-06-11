@@ -180,3 +180,55 @@ Cable Pullover") is the same movement as `straight_arm_pulldown`,
 referenced by nothing. Its better tag (triceps_long_head secondary —
 shoulder extension with locked elbow loads the long head, consistent
 with dumbbell_pullover) merged into the surviving entry.
+
+---
+
+## SHOULDERS (11 entries) — audited 2026-06-10
+
+| Exercise | Verdict | Change |
+|---|---|---|
+| overhead_press | ✏️ | triceps_long→triceps_medial secondary; + lower_traps tertiary |
+| seated_dumbbell_press | ✏️ | + triceps_medial, upper_chest secondary; + lower_traps tertiary |
+| machine_shoulder_press | ✏️ | + triceps_medial, upper_chest secondary; + lower_traps tertiary |
+| dumbbell_lateral_raise | ✏️ | + front_delts, upper_traps tertiary |
+| cable_lateral_raise | ✏️ | + front_delts, upper_traps tertiary |
+| machine_lateral_raise | ✏️ | + front_delts, upper_traps tertiary |
+| rear_delt_fly | ✏️ | + rhomboids secondary |
+| front_raise | ✏️ | + upper_chest secondary |
+| y_raise | ✓ | — |
+| upright_row | ✏️ | + brachialis secondary |
+| cable_reverse_fly | ✓ | — |
+
+### Rationale
+
+**overhead presses** — ExRx (DB shoulder press): synergists include
+lateral deltoid, triceps, clavicular pec major, middle + lower
+trapezius. Three fixes: (1) triceps standardized to lateral + medial
+per house pressing convention — the long head simultaneously lengthens
+at the shoulder and shortens at the elbow during OHP, staying
+near-isometric, so tagging it secondary overstated its stimulus;
+(2) upper_chest secondary added to seated/machine variants (standing
+already had it) — clavicular fibers assist shoulder flexion in all
+press variants, not just standing; (3) lower_traps added TERTIARY, not
+secondary, despite ExRx's synergist listing: scapular upward rotation
+is real dynamic work but tertiary keeps it out of weekly-volume
+counting, where it would mislead more than inform.
+
+**lateral raises** — ExRx: synergists anterior deltoid, supraspinatus,
+mid/lower trapezius. Added front_delts and upper_traps as TERTIARY
+(documented demotion): both demonstrably fire, but counting lateral
+raises toward front-delt or trap weekly volume would distort the
+recommender — nobody's front delts grow from lateral raises in
+practice. Supraspinatus isn't in our muscle list (deliberate — rotator
+cuff granularity is out of scope).
+
+**rear_delt_fly** — added rhomboids secondary: ExRx lists it, and
+cable_reverse_fly (the same movement on a cable) already had it.
+Internal inconsistency, same fix pattern as chinup/pullup.
+
+**front_raise** — ExRx synergist: clavicular pec major. Added
+upper_chest secondary — shoulder flexion against load is exactly what
+the clavicular fibers do.
+
+**upright_row** — added brachialis secondary, consistent with every
+other elbow-flexion-under-pronated-grip movement in the database.
