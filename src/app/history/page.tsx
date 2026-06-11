@@ -91,17 +91,19 @@ export default function HistoryPage() {
 function EmptyState() {
   return (
     <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-3">
-      <div className="text-slate-500 dark:text-slate-400">
-        No sessions yet.
+      <div className="text-2xl">🏋️</div>
+      <div className="font-medium text-slate-700 dark:text-slate-200">
+        No workouts logged yet
       </div>
-      <p className="text-sm text-slate-500 dark:text-slate-400">
-        Complete a workout to start building history.
+      <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+        Each session you complete will appear here — date, muscles trained,
+        exercises logged, and duration.
       </p>
       <Link
         href="/workout"
-        className="inline-block px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm"
+        className="inline-block px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm font-medium"
       >
-        Start a workout →
+        Start your first workout →
       </Link>
     </div>
   );

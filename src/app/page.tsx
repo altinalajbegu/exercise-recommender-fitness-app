@@ -534,12 +534,18 @@ function WeeklyVolumeCard({
   if (weekLogs.length === 0) {
     return (
       <section className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-        <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-2">
+        <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-3">
           Weekly volume
         </h2>
-        <div className="text-sm text-slate-500 italic">
-          Nothing logged this week yet.
-        </div>
+        <p className="text-sm text-slate-500 mb-3">
+          Log a workout and your top muscles by weekly sets will appear here.
+        </p>
+        <Link
+          href="/workout"
+          className="inline-block px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm font-medium"
+        >
+          Start a workout →
+        </Link>
       </section>
     );
   }
