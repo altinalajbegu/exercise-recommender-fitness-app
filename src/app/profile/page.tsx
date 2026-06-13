@@ -241,7 +241,7 @@ export default function ProfilePage() {
                     { value: 'light', label: 'Light (1-3 workouts/week)' },
                     { value: 'moderate', label: 'Moderate (3-5 workouts/week)' },
                     { value: 'very_active', label: 'Very active (6-7 workouts/week)' },
-                    { value: 'extra_active', label: 'Extra active (physical job + training)' },
+                    { value: 'extremely_active', label: 'Extra active (physical job + training)' },
                   ]}
                 />
               </FieldRow>
