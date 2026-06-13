@@ -294,3 +294,67 @@ primary (the press's main extensors).
 **jm_press** — already tags all three heads primary. Correct for a
 hybrid that loads the long head (skull-crusher component) and the
 short-moment-arm heads (close-grip component) hard. Kept.
+
+---
+
+## LEGS (17 entries) — audited 2026-06-13
+
+| Exercise | Verdict | Change |
+|---|---|---|
+| barbell_squat | ✏️ | hamstrings secondary→tertiary |
+| front_squat | ✏️ | + adductors secondary |
+| leg_press | ✓ | — |
+| hack_squat_machine | ✓ | — |
+| bulgarian_split_squat | ✓ | — |
+| walking_lunge | ✓ | — |
+| leg_extension | ✓ | — |
+| leg_curl_lying | ✓ | — |
+| seated_leg_curl | ✓ | — |
+| hip_thrust | ✓ | — |
+| dumbbell_rdl | ✓ | — |
+| standing_calf_raise | ✓ | — |
+| seated_calf_raise | ✓ | — |
+| nordic_curl | ✏️ | glutes secondary→tertiary |
+| cable_hip_abduction | ✓ | — |
+| hip_abduction_machine | ✓ | — |
+| banded_lateral_walk | ✓ | — |
+
+### Rationale
+
+**barbell_squat** — ExRx target quadriceps; synergists gluteus maximus,
+adductor magnus, soleus; **hamstrings are dynamic stabilizers**, not
+synergists. The hamstrings co-contract but barely change length (hip and
+knee extend together — the same Lombard's-paradox logic that demoted
+deadlift hamstrings). Demoted to tertiary so the recommender stops
+counting back squats toward hamstring weekly volume. Erectors kept
+secondary (ExRx calls them stabilizers, but the same heavy-axial-load
+reasoning from the deadlift deviation applies — they grow from squatting).
+Soleus omitted per principle #3 (no calf hypertrophy outcome).
+
+**front_squat** — ExRx synergists include adductor magnus; it was
+missing. Added adductors secondary. Kept rectus_abdominis SECONDARY
+(unusual for our scheme, but the front rack's anterior-core bracing
+demand is the defining feature of the lift — this is a real outcome, not
+just stabilization). Hamstrings deliberately omitted: even less involved
+than the back squat given the more vertical torso.
+
+**leg curls (lying + seated)** — left hamstrings-primary-only despite
+ExRx listing gastrocnemius/sartorius/gracilis as synergists. Per
+principle #3, none produce a hypertrophy outcome worth counting. The
+seated-vs-lying stretch distinction in the notes is sound (Maeo 2021
+found seated leg curl grew hamstrings ~1.7× more than lying — biarticular
+stretch at the hip).
+
+**nordic_curl** — glutes demoted to tertiary. The Nordic is near-pure
+knee flexion; the glutes work isometrically to hold hip extension but
+don't grow from it. Same principle-#3 reasoning as the squat hamstrings.
+
+**calf raises** — `calves` is a single muscle in our taxonomy (no
+gastroc/soleus split), so standing and seated both tag it primary. The
+notes carry the gastroc-vs-soleus coaching distinction. No data change
+possible without a taxonomy change (out of scope).
+
+**hip abduction trio** — abductors primary, glutes secondary is correct:
+the upper gluteus maximus fibers and glute medius assist abduction, and
+our taxonomy separates `abductors` (medius/minimus) from `glutes`
+(maximus). Conservative and accurate. Kept.

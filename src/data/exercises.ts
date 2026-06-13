@@ -828,8 +828,8 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'quads', level: 'primary' },
       { muscle: 'glutes', level: 'primary' },
       { muscle: 'adductors', level: 'secondary' },
-      { muscle: 'hamstrings', level: 'secondary' },
       { muscle: 'erectors', level: 'secondary' },
+      { muscle: 'hamstrings', level: 'tertiary' },   // dynamic stabilizer — co-contract, minimal length change
       { muscle: 'rectus_abdominis', level: 'tertiary' },
     ],
     equipment: ['barbell', 'squat_rack'],
@@ -844,6 +844,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'quads', level: 'primary' },
       { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'adductors', level: 'secondary' },
       { muscle: 'erectors', level: 'secondary' },
       { muscle: 'rectus_abdominis', level: 'secondary' },
     ],
@@ -1297,7 +1298,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'advanced',
     activations: [
       { muscle: 'hamstrings', level: 'primary' },
-      { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'glutes', level: 'tertiary' },   // isometric hip-extension hold — no hypertrophy outcome
     ],
     equipment: ['bodyweight', 'glute_ham_developer'],
     alternativeIds: ['leg_curl_lying', 'romanian_deadlift'],
