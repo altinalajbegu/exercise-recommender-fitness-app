@@ -91,19 +91,17 @@ export default function HistoryPage() {
 function EmptyState() {
   return (
     <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-3">
-      <div className="text-2xl">🏋️</div>
-      <div className="font-medium text-slate-700 dark:text-slate-200">
-        No workouts logged yet
+      <div className="text-slate-500 dark:text-slate-400">
+        No sessions yet.
       </div>
-      <p className="text-sm text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
-        Each session you complete will appear here — date, muscles trained,
-        exercises logged, and duration.
+      <p className="text-sm text-slate-500 dark:text-slate-400">
+        Complete a workout to start building history.
       </p>
       <Link
         href="/workout"
-        className="inline-block px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm font-medium"
+        className="inline-block px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm"
       >
-        Start your first workout →
+        Start a workout →
       </Link>
     </div>
   );
@@ -168,7 +166,13 @@ function SessionCard({ session }: { session: WorkoutSession }) {
       {expanded && (
         <div className="border-t border-slate-200 dark:border-slate-700 p-4 space-y-3">
           <ExerciseList logs={logs} />
-          <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex justify-between items-center pt-2 border-t border-slate-100 dark:border-slate-800">
+            <Link
+              href={`/workout/summary/${session.id}`}
+              className="text-xs text-blue-500 hover:text-blue-600"
+            >
+              View full summary →
+            </Link>
             <button
               onClick={onDelete}
               className="text-xs text-slate-400 hover:text-rose-500 transition-colors"

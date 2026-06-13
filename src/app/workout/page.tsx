@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ensureActiveSplit, getTodayTargets } from '@/repositories/split';
 import {
@@ -226,6 +227,7 @@ function ActiveSessionView({
   logs: import('@/types').LoggedExercise[];
   weekLogs: import('@/types').LoggedExercise[];
 }) {
+  const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
   const [editingTargets, setEditingTargets] = useState(false);
   // When non-null, recommendations are filtered to "exercises that
@@ -333,8 +335,24 @@ function ActiveSessionView({
   };
 
   const onEnd = async () => {
+    if (logs.length === 0) {
+      // No exercises logged — skip confirmation, just delete the
+      // empty session and go back to dashboard. We don't want
+      // empty sessions polluting history.
+      if (!confirm('No exercises logged. Discard this session?')) return;
+      // Use deleteSession to clean up rather than ending
+      const { deleteSession } = await import('@/repositories/workout');
+      await deleteSession(session.id);
+      router.push('/');
+      return;
+    }
     if (!confirm('End this workout session?')) return;
     await endSession(session.id);
+    // Navigate to the summary page so the user gets closure and a
+    // visual record of what they just did. Without this, the workout
+    // page snaps back to the setup screen and the session feels
+    // unceremonious.
+    router.push(`/workout/summary/${session.id}`);
   };
 
   const allCovered = coverage.length > 0 && coverage.every((c) => c.isWellCovered);
@@ -470,17 +488,24 @@ function ActiveSessionView({
           <div className="space-y-1.5">
             {logs.map((log) => {
               const ex = getExercise(log.exerciseId);
-              if (!ex) return null;
+              // If the referenced exercise no longer exists in the
+              // database (theoretical future-proof case — we don't
+              // currently remove exercises), still show the row so
+              // the user can remove the orphaned log.
+              const name = ex?.name ?? log.exerciseId;
+              const ariaLabel = ex ? `Remove ${ex.name}` : 'Remove unknown exercise';
               return (
                 <div
                   key={log.id}
                   className="flex items-center justify-between rounded-md border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm"
                 >
-                  <span>{ex.name}</span>
+                  <span className={ex ? '' : 'italic text-slate-400'}>
+                    {ex ? name : `Unknown: ${name}`}
+                  </span>
                   <button
                     onClick={() => onUnlog(log.id)}
                     className="text-xs text-slate-400 hover:text-rose-500"
-                    aria-label={`Remove ${ex.name}`}
+                    aria-label={ariaLabel}
                   >
                     Remove
                   </button>
@@ -577,6 +602,20 @@ function RecommendationCard({
             .join(' · ')}
         </div>
       )}
+      {/* External how-to link. Opens a YouTube search for the exercise
+          name in a new tab. We deliberately don't host or curate
+          videos — they go stale, copyright is messy, and the user
+          gets fresher content via YouTube anyway. */}
+      <a
+        href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
+          rec.exercise.name + ' proper form'
+        )}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 text-xs text-blue-500 hover:text-blue-600 mt-2"
+      >
+        Learn how →
+      </a>
     </div>
   );
 }

@@ -407,33 +407,12 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return union === 0 ? 0 : intersection / union;
 }
 
-// Two exercises that don't share a single PRIMARY mover are different
-// concepts, full stop — even if their secondary muscle sets overlap
-// heavily and even if the data lists them as alternatives. This is what
-// keeps a hammer curl (brachialis-primary) from collapsing into the
-// barbell-curl group (biceps-primary): they share brachialis/biceps as
-// SECONDARIES, but train a different primary muscle. Without this gate,
-// the secondary-set overlap alone (Jaccard ≥ 0.7) merges them.
-function sharesPrimaryMover(a: Exercise, b: Exercise): boolean {
-  const aPrimary = new Set(
-    a.activations.filter((x) => x.level === 'primary').map((x) => x.muscle)
-  );
-  return b.activations.some(
-    (x) => x.level === 'primary' && aPrimary.has(x.muscle)
-  );
-}
-
 function areVariants(a: Exercise, b: Exercise): boolean {
   if (a.id === b.id) return true;
-  // Gate: variants must train at least one common PRIMARY muscle. This
-  // applies even to explicitly-listed alternatives — an alternative can
-  // be a "reasonable swap" (hammer curl for a dumbbell curl) without
-  // being the same training concept worth collapsing.
-  if (!sharesPrimaryMover(a, b)) return false;
-  // Explicit alternatives (that share a primary mover) = variant.
+  // Explicit alternatives = automatic variant relationship
   if (a.alternativeIds.includes(b.id)) return true;
   if (b.alternativeIds.includes(a.id)) return true;
-  // Otherwise: same pattern + high muscle-activation overlap.
+  // Otherwise: same pattern + high muscle-activation overlap
   if (a.pattern !== b.pattern) return false;
   return jaccard(activationKey(a), activationKey(b)) >= VARIANT_OVERLAP_THRESHOLD;
 }

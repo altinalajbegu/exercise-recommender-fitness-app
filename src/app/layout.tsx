@@ -3,7 +3,7 @@ import './globals.css';
 import { TopNav } from '@/components/TopNav';
 
 export const metadata: Metadata = {
-  title: 'Fit — body-aware training',
+  title: 'Stimulus — body-aware training',
   description: 'Track nutrition and never miss a muscle.',
 };
 

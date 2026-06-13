@@ -70,7 +70,7 @@ export default function DashboardPage() {
   if (!data.profile) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold mb-2">Welcome to Fit</h1>
+        <h1 className="text-2xl font-semibold mb-2">Welcome to Stimulus</h1>
         <p className="text-slate-500">
           Set up your profile to compute calorie and macro targets.
         </p>
@@ -89,7 +89,9 @@ export default function DashboardPage() {
       <header>
         <h1 className="text-2xl font-semibold">
           {greetingForTime()}
-          {data.profile.name ? `, ${data.profile.name.split(' ')[0]}` : ''}
+          {data.profile.name && data.profile.name.trim()
+            ? `, ${data.profile.name.trim().split(/\s+/)[0]}`
+            : ''}
         </h1>
         <p className="text-sm text-slate-500 mt-1">
           {todayDateFormatted()}
@@ -340,7 +342,7 @@ function TodaysTrainingCard({
           </div>
         </div>
         <Link
-          href="/workout"
+          href={`/workout/summary/${session.id}`}
           className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-md hover:bg-white dark:hover:bg-slate-800"
         >
           Review →
@@ -534,18 +536,12 @@ function WeeklyVolumeCard({
   if (weekLogs.length === 0) {
     return (
       <section className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-        <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-3">
+        <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-2">
           Weekly volume
         </h2>
-        <p className="text-sm text-slate-500 mb-3">
-          Log a workout and your top muscles by weekly sets will appear here.
-        </p>
-        <Link
-          href="/workout"
-          className="inline-block px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm font-medium"
-        >
-          Start a workout →
-        </Link>
+        <div className="text-sm text-slate-500 italic">
+          Nothing logged this week yet.
+        </div>
       </section>
     );
   }

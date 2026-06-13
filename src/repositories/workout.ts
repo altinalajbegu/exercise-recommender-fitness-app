@@ -67,13 +67,27 @@ function makeId(prefix: string): string {
  * "Current" = the latest session for today's date that hasn't ended.
  */
 export async function getTodaySession(): Promise<WorkoutSession | null> {
+  // Cross-midnight defense: if the user started a workout late at
+  // night and is now in the early morning of the next day, we still
+  // want to surface that session. We look for any in-progress
+  // (no endedAt) session started in the last 6 hours, regardless of
+  // its stored date. Anything older than 6 hours is assumed orphaned
+  // by a browser crash and is ignored.
+  //
+  // Implementation note: `startedAt` isn't indexed in Dexie, so we
+  // can't use `where().above()`. The cost of toArray+filter is fine
+  // — typical user has at most a few dozen sessions over a year.
+  const SIX_HOURS = 6 * 60 * 60 * 1000;
+  const recentCutoff = Date.now() - SIX_HOURS;
+  const all = await db.sessions.toArray();
+  const activeRecent = all.find(
+    (s) => !s.endedAt && s.startedAt > recentCutoff
+  );
+  if (activeRecent) return activeRecent;
+
+  // Otherwise: usual behavior — today's session, in-progress preferred.
   const today = todayDate();
-  const sessions = await db.sessions
-    .where('date')
-    .equals(today)
-    .toArray();
-  // If multiple, pick the most recent that hasn't ended. If all
-  // ended, pick the most recent one (user might want to view it).
+  const sessions = all.filter((s) => s.date === today);
   const active = sessions.find((s) => !s.endedAt);
   if (active) return active;
   return sessions.sort((a, b) => b.startedAt - a.startedAt)[0] ?? null;
@@ -84,21 +98,32 @@ export async function getTodaySession(): Promise<WorkoutSession | null> {
  * If a session already exists for today, return it instead — we don't
  * want to accidentally split a workout into two sessions if the user
  * navigates away and back.
+ *
+ * Wrapped in a transaction to defend against concurrent double-clicks:
+ * if two `startSession` calls land near-simultaneously, the transaction
+ * serializes them and the second sees the first's session.
  */
 export async function startSession(
   targetRegions: MuscleRegion[]
 ): Promise<WorkoutSession> {
-  const existing = await getTodaySession();
-  if (existing && !existing.endedAt) return existing;
+  return db.transaction('rw', db.sessions, async () => {
+    const today = todayDate();
+    const existing = await db.sessions
+      .where('date')
+      .equals(today)
+      .toArray();
+    const active = existing.find((s) => !s.endedAt);
+    if (active) return active;
 
-  const session: WorkoutSession = {
-    id: makeId('session'),
-    date: todayDate(),
-    targetRegions,
-    startedAt: Date.now(),
-  };
-  await db.sessions.add(session);
-  return session;
+    const session: WorkoutSession = {
+      id: makeId('session'),
+      date: today,
+      targetRegions,
+      startedAt: Date.now(),
+    };
+    await db.sessions.add(session);
+    return session;
+  });
 }
 
 /**
@@ -159,6 +184,13 @@ export async function clearSessionLogs(sessionId: string): Promise<void> {
     .where('sessionId')
     .equals(sessionId)
     .delete();
+}
+
+/** Get a specific session by id. Used by the summary page. */
+export async function getSessionById(
+  sessionId: string
+): Promise<WorkoutSession | undefined> {
+  return db.sessions.get(sessionId);
 }
 
 /** All logged exercises for a session, in log order. */

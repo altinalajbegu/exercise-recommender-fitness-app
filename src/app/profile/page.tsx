@@ -241,7 +241,7 @@ export default function ProfilePage() {
                     { value: 'light', label: 'Light (1-3 workouts/week)' },
                     { value: 'moderate', label: 'Moderate (3-5 workouts/week)' },
                     { value: 'very_active', label: 'Very active (6-7 workouts/week)' },
-                    { value: 'extremely_active', label: 'Extra active (physical job + training)' },
+                    { value: 'extra_active', label: 'Extra active (physical job + training)' },
                   ]}
                 />
               </FieldRow>
@@ -536,7 +536,11 @@ function NumberInput({
         step={step}
         onChange={(e) => {
           const v = parseFloat(e.target.value);
-          if (!isNaN(v)) onChange(v);
+          if (isNaN(v)) return;
+          // Clamp at the boundaries — HTML min/max is advisory, the
+          // browser will let the user submit out-of-range values.
+          const clamped = Math.max(min, Math.min(max, v));
+          onChange(clamped);
         }}
         className="w-24 px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500"
       />

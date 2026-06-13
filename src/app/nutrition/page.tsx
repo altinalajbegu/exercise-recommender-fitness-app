@@ -44,7 +44,7 @@ export default function NutritionPage() {
     const targets = computeTargets(profile);
     const meals = await getTodayMeals();
     const totals = await getDailyTotals(today);
-    const weekly = await getWeeklyTotals(7);
+    const weekly = await getWeeklyTotals(today, 7);
     return { profile, targets, meals, totals, weekly };
   });
 

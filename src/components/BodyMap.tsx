@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-// @ts-ignore - react-body-highlighter types are inconsistent across versions
+// @ts-expect-error - library has its own types when installed via npm
 import Model from 'react-body-highlighter';
 import type { Muscle, MuscleRegion, ActivationLevel } from '@/types';
 import { MUSCLE_LABEL } from '@/data/muscles';
@@ -225,7 +225,7 @@ export function BodyMap({
 
       <div className="relative flex justify-center" style={{ minHeight: size * 1.6 }}>
         <Model
-          data={libraryData as never[]}
+          data={libraryData}
           type={view}
           highlightedColors={highlightedColors}
           bodyColor="#475569"

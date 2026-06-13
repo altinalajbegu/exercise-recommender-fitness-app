@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   buildProfile,
   saveProfile,
   computeTargets,
+  hasProfile,
   DEFAULT_PROTEIN_PER_KG,
   DEFAULT_FAT_PER_KG,
   DEFAULT_CALORIE_ADJUSTMENT,
@@ -61,6 +62,21 @@ const GOAL_DESCRIPTIONS: Record<Goal, { label: string; hint: string }> = {
 // ============================================================
 export default function OnboardingPage() {
   const router = useRouter();
+
+  // If a profile already exists, redirect to the profile editor.
+  // This prevents accidental data loss from someone typing the
+  // /onboarding URL directly after setup. The "Reset profile and
+  // re-do onboarding" flow in /profile does its own db.profile.clear()
+  // before routing here, so that path is unaffected.
+  useEffect(() => {
+    let cancelled = false;
+    hasProfile().then((exists) => {
+      if (exists && !cancelled) router.replace('/profile');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   // Default to imperial for US locale; user can flip in step 2.
   // We detect via Intl — slightly nicer than hardcoding US.

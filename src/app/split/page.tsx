@@ -4,31 +4,38 @@ import { useEffect, useState, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
 import {
-  readActiveSplit,
   ensureActiveSplit,
+  getAllSplits,
   updateSplitDays,
   renameSplit,
   resetSplitToDefault,
+  setActiveSplit,
+  createSplit,
+  deleteSplit,
 } from '@/repositories/split';
 import { REGION_LABEL } from '@/data/muscles';
-import type { MuscleRegion, SplitDay, DayOfWeek } from '@/types';
+import type { MuscleRegion, SplitDay, DayOfWeek, WeeklySplit } from '@/types';
 
 /**
- * SPLIT EDITOR
- * ============
+ * SPLIT EDITOR — supports multiple saved splits
  *
- * Edits the active weekly split. One split per user (MVP). Layout:
- *   - Top: split name (editable)
- *   - 7-day grid (Sun-Sat). Each card: editable label + region toggles
- *   - Sticky bottom bar: Save / Discard / Reset to default
+ * Layout:
+ *   - Top: switcher chips for all saved splits. The currently
+ *     SELECTED split (which you're editing) might be different from
+ *     the ACTIVE split (which the recommender uses).
+ *   - Active indicator: the active split has a checkmark badge.
+ *     If you're viewing a non-active split, there's a "Make active"
+ *     button.
+ *   - Below the switcher: name field + 7-day grid (same as before)
+ *   - Bottom: New split / Duplicate / Delete / Reset
+ *   - Sticky save bar when dirty
  *
- * Save model: explicit. The user clicks "Save" to commit. Until then
- * changes are local state and a dirty indicator appears. This avoids
- * accidentally trashing your split with a misclick.
+ * Why selected != active: lets users browse/edit splits without
+ * affecting what the recommender uses today. Common case: "let me
+ * tweak my Bro Split for next month without breaking this week."
  *
- * Edge case: editing the split does NOT affect today's in-progress
- * session. WorkoutSession stores its own targetRegions snapshot at
- * session start, so changing the split mid-session is safe.
+ * Edge: deleting the active split auto-promotes the most recent
+ * other one (handled in the repo layer).
  */
 
 const ALL_REGIONS: MuscleRegion[] = [
@@ -52,56 +59,64 @@ const DAY_NAMES: Record<DayOfWeek, string> = {
   6: 'Saturday',
 };
 
-// Common label suggestions to surface as a quick picker. Not enforced —
-// the user can type anything in the label field.
 const LABEL_SUGGESTIONS = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full Body', 'Rest'];
 
 export default function SplitEditorPage() {
-  // Ensure split exists (idempotent).
   useEffect(() => {
     ensureActiveSplit().catch(console.error);
   }, []);
 
-  const stored = useLiveQuery(() => readActiveSplit());
+  const splits = useLiveQuery(() => getAllSplits());
 
-  // Local working copy. Updates as the user edits; pushed to DB on Save.
-  const [name, setName] = useState('');
-  const [days, setDays] = useState<SplitDay[]>([]);
+  // Which split is currently selected for editing? Defaults to the
+  // active one on first load.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  // Sync local state when stored split arrives or changes externally.
-  // We deliberately only sync when local hasn't been touched, to avoid
-  // overwriting in-progress edits.
-  const [synced, setSynced] = useState(false);
+  // Local working copy of the SELECTED split.
+  const [draftName, setDraftName] = useState('');
+  const [draftDays, setDraftDays] = useState<SplitDay[]>([]);
+  const [syncedFromId, setSyncedFromId] = useState<string | null>(null);
+
+  // Pick a sensible default selection when splits first load
   useEffect(() => {
-    if (stored && !synced) {
-      setName(stored.name);
-      setDays(stored.days);
-      setSynced(true);
+    if (!splits || selectedId !== null) return;
+    const active = splits.find((s) => s.isActive);
+    setSelectedId(active?.id ?? splits[0]?.id ?? null);
+  }, [splits, selectedId]);
+
+  // Sync local edit state when selection changes (or first loads)
+  const selected = useMemo(
+    () => splits?.find((s) => s.id === selectedId) ?? null,
+    [splits, selectedId]
+  );
+
+  useEffect(() => {
+    if (selected && selected.id !== syncedFromId) {
+      setDraftName(selected.name);
+      setDraftDays(selected.days);
+      setSyncedFromId(selected.id);
     }
-  }, [stored, synced]);
+  }, [selected, syncedFromId]);
 
-  // Dirty: local diverges from stored.
   const isDirty = useMemo(() => {
-    if (!stored) return false;
-    if (name !== stored.name) return true;
-    if (JSON.stringify(days) !== JSON.stringify(stored.days)) return true;
+    if (!selected) return false;
+    if (draftName !== selected.name) return true;
+    if (JSON.stringify(draftDays) !== JSON.stringify(selected.days)) return true;
     return false;
-  }, [name, days, stored]);
+  }, [draftName, draftDays, selected]);
 
-  if (!stored) {
+  if (!splits || !selected) {
     return <div className="text-slate-500">Loading split...</div>;
   }
 
-  // === Mutators ===
+  // === Mutators on draft state ===
 
   const updateDay = (day: DayOfWeek, patch: Partial<SplitDay>) => {
-    setDays((prev) =>
-      prev.map((d) => (d.day === day ? { ...d, ...patch } : d))
-    );
+    setDraftDays((prev) => prev.map((d) => (d.day === day ? { ...d, ...patch } : d)));
   };
 
   const toggleRegion = (day: DayOfWeek, region: MuscleRegion) => {
-    setDays((prev) =>
+    setDraftDays((prev) =>
       prev.map((d) => {
         if (d.day !== day) return d;
         const has = d.targetRegions.includes(region);
@@ -115,47 +130,146 @@ export default function SplitEditorPage() {
     );
   };
 
+  // === Top-level actions ===
+
   const onSave = async () => {
-    if (name !== stored.name) {
-      await renameSplit(stored.id, name.trim() || 'My Split');
+    if (draftName !== selected.name) {
+      await renameSplit(selected.id, draftName.trim() || 'My Split');
     }
-    await updateSplitDays(stored.id, days);
-    // After save, we're back in sync — on next stored update via
-    // useLiveQuery, our `synced` is already true so we won't re-sync,
-    // but `isDirty` becomes false because stored matches local.
+    await updateSplitDays(selected.id, draftDays);
   };
 
   const onDiscard = () => {
-    setName(stored.name);
-    setDays(stored.days);
+    setDraftName(selected.name);
+    setDraftDays(selected.days);
   };
 
   const onReset = async () => {
     if (
       !confirm(
-        'Reset to default PPL split? Your customizations to days will be replaced. Your name and session history are kept.'
+        `Reset "${selected.name}" to default PPL days? Name and id stay, but your day customizations are replaced.`
       )
     ) {
       return;
     }
-    await resetSplitToDefault(stored.id);
-    // Force re-sync on next render since stored changes
-    setSynced(false);
+    await resetSplitToDefault(selected.id);
+    setSyncedFromId(null); // re-sync from fresh
   };
 
-  // Ensure days are sorted Sun→Sat for display (data should already be,
-  // but guard against weird states).
-  const sortedDays = [...days].sort((a, b) => a.day - b.day);
+  const onMakeActive = async () => {
+    if (selected.isActive) return;
+    await setActiveSplit(selected.id);
+  };
+
+  const onCreateNew = async () => {
+    const name = prompt('Name for new split?', 'New Split');
+    if (!name) return;
+    const created = await createSplit(name);
+    setSelectedId(created.id);
+    setSyncedFromId(null);
+  };
+
+  const onDuplicate = async () => {
+    const name = prompt(
+      `Name for the duplicate of "${selected.name}"?`,
+      `${selected.name} (copy)`
+    );
+    if (!name) return;
+    const created = await createSplit(name, selected.id);
+    setSelectedId(created.id);
+    setSyncedFromId(null);
+  };
+
+  const onDelete = async () => {
+    if (splits.length <= 1) {
+      alert('You need at least one split. Create another before deleting this one.');
+      return;
+    }
+    if (!confirm(`Delete the split "${selected.name}"? This can't be undone.`)) {
+      return;
+    }
+    await deleteSplit(selected.id);
+    // After deletion, the active split changes (or another is auto-promoted).
+    // Snap selection to whatever remains.
+    setSelectedId(null);
+    setSyncedFromId(null);
+  };
+
+  const sortedDays = [...draftDays].sort((a, b) => a.day - b.day);
 
   return (
     <div className="space-y-6 pb-24">
-      <header>
-        <h1 className="text-2xl font-semibold">Weekly split</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Customize what muscle groups you train each day. Used for
-          recommendations and "today's training" on the dashboard.
-        </p>
+      <header className="flex items-baseline justify-between flex-wrap gap-2">
+        <div>
+          <h1 className="text-2xl font-semibold">Weekly splits</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Save multiple training splits. One is active at a time — the recommender uses that one.
+          </p>
+        </div>
+        <button
+          onClick={onCreateNew}
+          className="text-sm text-blue-500 hover:text-blue-600"
+        >
+          + New split
+        </button>
       </header>
+
+      {/* Switcher */}
+      <section>
+        <div className="flex flex-wrap gap-2">
+          {splits.map((s) => (
+            <SplitChip
+              key={s.id}
+              split={s}
+              isSelected={s.id === selectedId}
+              onSelect={() => {
+                if (isDirty && s.id !== selectedId) {
+                  if (
+                    !confirm(
+                      `You have unsaved changes to "${selected.name}." Switch anyway and discard?`
+                    )
+                  )
+                    return;
+                }
+                setSelectedId(s.id);
+                setSyncedFromId(null);
+              }}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* Active indicator + actions row */}
+      <section className="flex items-center justify-between flex-wrap gap-3 px-1">
+        <div className="flex items-center gap-2 text-sm">
+          {selected.isActive ? (
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-medium">
+              ✓ Active
+            </span>
+          ) : (
+            <button
+              onClick={onMakeActive}
+              className="px-3 py-1 text-xs bg-blue-500 hover:bg-blue-600 text-white rounded-full font-medium"
+            >
+              Make this split active
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onDuplicate}
+            className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+          >
+            Duplicate
+          </button>
+          <button
+            onClick={onDelete}
+            className="text-xs text-slate-500 dark:text-slate-400 hover:text-rose-500"
+          >
+            Delete
+          </button>
+        </div>
+      </section>
 
       {/* Split name */}
       <section>
@@ -164,8 +278,8 @@ export default function SplitEditorPage() {
         </label>
         <input
           type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+          value={draftName}
+          onChange={(e) => setDraftName(e.target.value)}
           placeholder="My PPL"
           className="w-full px-3 py-2 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
@@ -194,7 +308,7 @@ export default function SplitEditorPage() {
           onClick={onReset}
           className="text-sm text-slate-500 dark:text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 underline-offset-2 hover:underline"
         >
-          Reset to default PPL
+          Reset days to default PPL pattern
         </button>
       </section>
 
@@ -203,7 +317,7 @@ export default function SplitEditorPage() {
         <div className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 shadow-lg">
           <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
             <div className="text-sm text-slate-600 dark:text-slate-400">
-              You have unsaved changes
+              Unsaved changes to "{selected.name}"
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -223,12 +337,8 @@ export default function SplitEditorPage() {
         </div>
       )}
 
-      {/* Quick link back to today's training */}
       <div className="text-sm">
-        <Link
-          href="/workout"
-          className="text-blue-500 hover:text-blue-600 hover:underline"
-        >
+        <Link href="/workout" className="text-blue-500 hover:text-blue-600 hover:underline">
           → Go to today's workout
         </Link>
       </div>
@@ -237,7 +347,37 @@ export default function SplitEditorPage() {
 }
 
 // ============================================================
-// DAY CARD
+// SPLIT CHIP — entry in the switcher row
+// ============================================================
+function SplitChip({
+  split,
+  isSelected,
+  onSelect,
+}: {
+  split: WeeklySplit;
+  isSelected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      onClick={onSelect}
+      className={
+        'px-3 py-1.5 rounded-md text-sm transition-colors border ' +
+        (isSelected
+          ? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300 font-medium'
+          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800')
+      }
+    >
+      <span>{split.name}</span>
+      {split.isActive && (
+        <span className="ml-1.5 text-xs text-emerald-500">●</span>
+      )}
+    </button>
+  );
+}
+
+// ============================================================
+// DAY CARD (unchanged from previous version)
 // ============================================================
 function DayCard({
   day,
@@ -260,17 +400,13 @@ function DayCard({
           : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900')
       }
     >
-      {/* Day header */}
       <div className="flex items-baseline justify-between">
         <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
           {DAY_NAMES[day.day].slice(0, 3)}
         </span>
-        {isRest && (
-          <span className="text-xs text-slate-400 italic">Rest</span>
-        )}
+        {isRest && <span className="text-xs text-slate-400 italic">Rest</span>}
       </div>
 
-      {/* Editable label with suggestions */}
       <div className="relative">
         <input
           type="text"
@@ -288,7 +424,7 @@ function DayCard({
                 key={sug}
                 type="button"
                 onMouseDown={(e) => {
-                  e.preventDefault(); // prevent blur firing first
+                  e.preventDefault();
                   onLabelChange(sug);
                   setShowLabelSuggestions(false);
                 }}
@@ -301,7 +437,6 @@ function DayCard({
         )}
       </div>
 
-      {/* Region toggles */}
       <div className="flex flex-wrap gap-1.5 pt-1">
         {ALL_REGIONS.map((region) => {
           const isOn = day.targetRegions.includes(region);

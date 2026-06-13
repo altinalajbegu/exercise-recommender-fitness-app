@@ -27,7 +27,7 @@ export function TopNav() {
     <nav className="border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 sticky top-0 z-10">
       <div className="max-w-5xl mx-auto px-3 sm:px-6 flex items-center gap-2 h-14">
         <Link href="/" className="font-semibold text-lg tracking-tight flex-shrink-0">
-          Fit<span className="text-blue-500">.</span>
+          Stimulus<span className="text-blue-500">.</span>
         </Link>
 
         {/* Scrollable nav row — handles overflow on narrow screens */}
