@@ -358,3 +358,89 @@ possible without a taxonomy change (out of scope).
 the upper gluteus maximus fibers and glute medius assist abduction, and
 our taxonomy separates `abductors` (medius/minimus) from `glutes`
 (maximus). Conservative and accurate. Kept.
+
+---
+
+## CORE (6 entries) — audited 2026-06-13
+
+| Exercise | Verdict | Change |
+|---|---|---|
+| hanging_leg_raise | ✓ | — (documented limitation) |
+| cable_crunch | ✓ | — |
+| plank | ✓ | — |
+| pallof_press | ✓ | — |
+| russian_twist | ✓ | — |
+| ab_wheel | ✓ | — |
+
+The cleanest section in the database — every entry passed without
+changes. Notable points:
+
+**hanging_leg_raise** — biomechanically this is *hip flexion* (iliopsoas
+does most of the work), with the rectus abdominis flexing the spine /
+posteriorly tilting the pelvis at the top. Our taxonomy has no hip-flexor
+muscle (deliberately — iliopsoas hypertrophy isn't a training goal), so
+`rectus_abdominis` primary is the correct pragmatic tag for the
+trainable target. `transverse_abdominis` secondary (anti-swing bracing)
+and `forearms` tertiary (dead-hang grip) are both well-judged. Kept.
+
+**cable_crunch** — deliberately rectus-only. A straight (non-twisting)
+crunch is pure spinal flexion; the obliques fire as minor stabilizers
+but produce no hypertrophy outcome, so omitting them is *more* consistent
+with curation principle #3 than adding a token tertiary. This is the
+database's one "pure loaded rectus" movement, which is a useful property
+for the recommender. Kept.
+
+**ab_wheel** — the `lats` secondary is a sharp call by the original
+author: shoulder extension pulls the wheel back, genuinely loading the
+lats. The dual `rectus_abdominis` + `transverse_abdominis` primary
+reflects dynamic anti-extension (rectus does visible work, TVA braces) —
+consistent with the plank's TVA-primary isometric framing. Kept.
+
+**Note on `transverse_abdominis`** — tagged across plank / pallof /
+ab_wheel as a *coverage* concept (core stability), not a hypertrophy
+target. The app's muscle-coverage model legitimately includes stability
+work, so this is intentional, not an error.
+
+---
+
+## AUDIT SUMMARY
+
+All 6 regions complete (chest, back+hinge, shoulders, arms, legs, core).
+
+| Region | Entries | Changed | Removed |
+|---|---|---|---|
+| Chest | 14 | 13 | 1 |
+| Back + hinge | 21 | 15 | 1 |
+| Shoulders | 11 | 9 | 0 |
+| Arms | 18 | 8 | 0 |
+| Legs | 17 | 3 | 0 |
+| Core | 6 | 0 | 0 |
+| **Total** | **87*** | **48** | **2** |
+
+\* Region counts overlap (e.g. RDL/hip-thrust appear under both
+back+hinge and legs); the database holds **88 unique exercises** after
+removing 2 duplicates (started at 90).
+
+### Systematic issues found
+
+1. **Missing secondaries on compounds** (the dominant problem). Brachialis
+   absent from nearly every row and pull; cross-region chest fibers
+   (clavicular/sternal) missing from presses; medial triceps head missing
+   from extensions. The data was *too sparse*, causing the coverage engine
+   to undercount compound-lift stimulus.
+2. **Two exact duplicates** (high_to_low_cable_fly, cable_pullover) — both
+   later additions that re-created existing movements under new IDs.
+3. **A few over-generous primaries** — chinup biceps, rack_pull lats,
+   good_morning erectors, squat hamstrings — where a muscle was tagged at
+   a higher level than its actual length-change / hypertrophy role.
+4. **Internal inconsistencies** — paired movements (pullup/chinup,
+   rear_delt_fly/cable_reverse_fly, RDL/good_morning) that disagreed on
+   the same muscle's level despite near-identical mechanics.
+
+### Convention established for future entries
+
+Tag from ExRx Target→primary / Synergist→secondary / Stabilizer→tertiary,
+then apply principle #3 (omit muscles with no hypertrophy outcome) and the
+length-change test (a muscle that co-contracts isometrically without
+changing length is tertiary at most, even if heavily loaded — with the
+documented exception of heavy axial erector loading).
