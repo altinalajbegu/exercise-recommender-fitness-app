@@ -444,3 +444,47 @@ then apply principle #3 (omit muscles with no hypertrophy outcome) and the
 length-change test (a muscle that co-contracts isometrically without
 changing length is tertiary at most, even if heavily loaded — with the
 documented exception of heavy axial erector loading).
+
+---
+
+## ALGORITHM IMPACT (does the recommender need rebuilding?)
+
+Ran the recommender against the corrected data across representative
+scenarios. **Verdict: the algorithm is sound — no rebuild needed.** The
+corrected data makes it behave *more* correctly. One tuning finding worth
+the owner's attention (below).
+
+### Evidence the data fix improved behavior
+
+- **Legs after a squat** now surfaces Romanian Deadlift as the #1 pick.
+  Demoting squat hamstrings to tertiary means squats no longer count
+  toward hamstring volume, so the genuine hamstring gap pulls a hinge to
+  the top — exactly right. Before the audit, the squat's phantom
+  hamstring credit would have suppressed this.
+- **Chest day** ranks bench → flies → pullover → pec deck with healthy
+  diversity; the duplicate removal means only one high-to-low crossover
+  appears (previously two near-identical entries competed).
+- **Chest+triceps day** correctly interleaves presses, JM press, dip,
+  fly, and overhead extension.
+
+### Finding: variant dedup is too coarse for isolations (TUNING, not a bug)
+
+A dedicated **biceps day returns only 2 cards** (a curl group with ~9
+collapsed alternatives, plus pull-up). Reason: every curl shares
+`pattern: 'isolation'` and a near-identical primary/secondary muscle set,
+so `areVariants` (pattern + 0.7 Jaccard) collapses preacher / incline /
+hammer / spider / concentration curls into one concept — ignoring
+head-emphasis bias (long vs short vs brachialis) and equipment/angle that
+a lifter would consider meaningfully different.
+
+This is a **recommender weight/heuristic question, separate from the data
+audit**, and is the owner's call. Options if we revisit:
+1. For isolations, require same equipment (not just pattern) to count as
+   variants — would separate cable vs dumbbell vs preacher curls.
+2. Factor head-emphasis into the similarity key so long-head and
+   short-head biased curls stay distinct.
+3. Accept it — arm days legitimately have fewer distinct movement
+   *concepts*, and the alternatives list still exposes every option.
+
+The audit deliberately does NOT change recommender weights — data
+correctness and ranking heuristics are separate concerns.
