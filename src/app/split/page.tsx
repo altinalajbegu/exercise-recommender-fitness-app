@@ -161,21 +161,28 @@ export default function SplitEditorPage() {
     await setActiveSplit(selected.id);
   };
 
+  // Create with a sensible default name, then let the user rename inline
+  // via the "Split name" field below. Native prompt() is unsupported in
+  // some environments (sandboxed iframes / webviews) and is poor UX.
+  const uniqueSplitName = (base: string): string => {
+    const taken = new Set(splits.map((s) => s.name));
+    if (!taken.has(base)) return base;
+    let n = 2;
+    while (taken.has(`${base} ${n}`)) n++;
+    return `${base} ${n}`;
+  };
+
   const onCreateNew = async () => {
-    const name = prompt('Name for new split?', 'New Split');
-    if (!name) return;
-    const created = await createSplit(name);
+    const created = await createSplit(uniqueSplitName('New Split'));
     setSelectedId(created.id);
     setSyncedFromId(null);
   };
 
   const onDuplicate = async () => {
-    const name = prompt(
-      `Name for the duplicate of "${selected.name}"?`,
-      `${selected.name} (copy)`
+    const created = await createSplit(
+      uniqueSplitName(`${selected.name} (copy)`),
+      selected.id
     );
-    if (!name) return;
-    const created = await createSplit(name, selected.id);
     setSelectedId(created.id);
     setSyncedFromId(null);
   };
