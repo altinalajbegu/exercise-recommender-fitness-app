@@ -1,29 +1,52 @@
 /** @type {import('tailwindcss').Config} */
+
+// Semantic tokens map to the CSS vars defined in globals.css. The
+// `<alpha-value>` shim lets utilities like `bg-surface/50` work.
+const withAlpha = (v) => `rgb(var(${v}) / <alpha-value>)`;
+
 export default {
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
-  // 'class' strategy means dark mode toggles via a class on <html>,
-  // not via system preference. We expose a toggle in settings.
+  // 'class' strategy: dark is the default world (applied on <html> by the
+  // inline theme script). The optional light fallback uses a `.light` class.
   darkMode: 'class',
   theme: {
     extend: {
       colors: {
-        // Activation heatmap palette — used by the body map.
-        // Cold (not hit) → tertiary → secondary → primary
-        // We use HSL because it's easier to keep saturation/lightness
-        // consistent across hues than RGB hex.
+        // Semantic, theme-aware tokens (preferred for all new UI).
+        bg: withAlpha('--bg'),
+        surface: withAlpha('--surface'),
+        'surface-muted': withAlpha('--surface-muted'),
+        content: withAlpha('--text'),
+        muted: withAlpha('--text-muted'),
+        faint: withAlpha('--text-faint'),
+        line: withAlpha('--border'),
+        'line-strong': withAlpha('--border-strong'),
+        accent: {
+          DEFAULT: withAlpha('--accent'),
+          foreground: withAlpha('--accent-foreground'),
+        },
+
+        // Activation heatmap palette — used by the body map. Unchanged.
         activation: {
-          none: '#e5e7eb',         // neutral gray-200
-          tertiary: '#fbbf24',     // amber-400 — light "barely hit"
-          secondary: '#f97316',    // orange-500 — moderate
-          primary: '#dc2626',      // red-600 — fully worked
-          covered: '#16a34a',      // green-600 — past threshold
+          none: '#e5e7eb',
+          tertiary: '#fbbf24',
+          secondary: '#f97316',
+          primary: '#dc2626',
+          covered: '#16a34a',
         },
-        // Brand accents — kept minimal, lifting on Tailwind defaults
-        // for everything else.
-        brand: {
-          DEFAULT: '#0f172a',      // slate-900
-          accent: '#3b82f6',       // blue-500
-        },
+      },
+      fontFamily: {
+        // Body/UI = native system stack (SF Pro on Apple) via --font-sans.
+        sans: ['var(--font-sans)'],
+        // Hero titles only — the athletic display grotesk.
+        display: ['var(--font-display)', 'var(--font-sans)'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
+      },
+      letterSpacing: {
+        label: '0.12em', // uppercase mono micro-labels
+      },
+      borderRadius: {
+        pill: '9999px',
       },
     },
   },

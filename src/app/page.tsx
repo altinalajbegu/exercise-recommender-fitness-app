@@ -2,656 +2,970 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { getProfile, computeTargets } from '@/repositories/profile';
-import { readActiveSplit, ensureActiveSplit, getTodayTargets } from '@/repositories/split';
+import { motion, AnimatePresence } from 'motion/react';
+import { getProfile } from '@/repositories/profile';
+import { ensureActiveSplit, getTodayTargets, readActiveSplit } from '@/repositories/split';
 import {
   getTodaySession,
   getSessionLogs,
   getWeekLogs,
   getRecentSessions,
+  startSession,
+  logExercise,
+  unlogExercise,
+  updateLoggedExercise,
+  getLastEntryForExercise,
+  clearSessionLogs,
+  endSession,
+  updateSessionTargets,
   todayDate,
-  dateNDaysAgo,
 } from '@/repositories/workout';
-import { getDailyTotals } from '@/repositories/nutrition';
-import { computeWeeklyVolume } from '@/lib/coverage';
+import { regionCoverage, globalCoverage } from '@/lib/coverage';
+import { recommend, recommendForMuscle } from '@/lib/recommender';
+import { suggestedSchemeFor, defaultSetsFor, defaultRepsFor } from '@/lib/schemes';
+import { FULL_GYM_EQUIPMENT } from '@/lib/equipment';
+import { EXERCISES, getExercise } from '@/data/exercises';
 import { REGION_LABEL, MUSCLE_LABEL } from '@/data/muscles';
-import type { Muscle, MuscleRegion, DayOfWeek } from '@/types';
+import { CoverageView } from '@/components/CoverageView';
+import { RecentSessions } from '@/components/RecentSessions';
+import { TrainDial, type DialDay } from '@/components/TrainDial';
+import { WeeklySetsChart } from '@/components/WeeklySetsChart';
+import { VolumeTrend } from '@/components/VolumeTrend';
+import type {
+  Muscle,
+  MuscleRegion,
+  ExerciseRecommendation,
+  WeeklySplit,
+  WorkoutSession,
+  LoggedExercise,
+  DayOfWeek,
+} from '@/types';
+import type { MuscleRankingItem } from '@/components/MuscleRankingList';
 
 /**
- * DASHBOARD — quick-glance daily snapshot.
+ * TRAIN — the home tab and the app's centerpiece.
  *
- * Layout (desktop):
- *   Row 1: Calorie ring (left, hero) + macro bars (right)
- *   Row 2: Today's training card (full width)
- *   Row 3: Weekly mini-calendar (full width)
- *   Row 4: Weekly volume snapshot (top muscles by sets this week)
+ * One surface, three states driven by today's session:
+ *   PRE-SESSION  → today's plan + region picker + "Start session",
+ *                  then RECENT HISTORY folded in below the fold.
+ *   IN-PROGRESS  → live coverage + recommender (tap to log) + end.
+ *   ENDED        → falls back to PRE-SESSION ("Start new session").
  *
- * The calorie ring is intentionally large — calories are the most
- * meaningful daily signal for a tracker. Macro bars are secondary.
+ * The recommendation panel IS the primary logging mechanism — tapping a
+ * recommendation logs it, the panel updates live. That makes the
+ * recommender the central interaction, exactly the product thesis.
  *
- * Pattern: useLiveQuery is read-only. ensureActiveSplit() runs in
- * a separate useEffect so the seed-on-first-run write is allowed.
+ * This page absorbed the former /workout and /history routes (both now
+ * redirect here) so training and its record live in one place.
  */
 
-export default function DashboardPage() {
+const ALL_REGIONS: MuscleRegion[] = [
+  'chest',
+  'back',
+  'shoulders',
+  'biceps',
+  'triceps',
+  'forearms',
+  'legs',
+  'core',
+];
+
+export default function TrainHome() {
+  // Seed default split if needed (idempotent, safe outside liveQuery).
   useEffect(() => {
     ensureActiveSplit().catch(console.error);
   }, []);
 
   const data = useLiveQuery(async () => {
     const profile = await getProfile();
-    if (!profile) return { profile: null };
-
-    const targets = computeTargets(profile);
-    const split = await readActiveSplit();
-    const todayTargets = await getTodayTargets();
     const session = await getTodaySession();
+    const todayTargets = await getTodayTargets();
     const logs = session ? await getSessionLogs(session.id) : [];
     const weekLogs = await getWeekLogs();
+    const split = await readActiveSplit();
     const recentSessions = await getRecentSessions(7);
-    const dailyNutrition = await getDailyTotals(todayDate());
-
-    return {
-      profile,
-      targets,
-      split,
-      todayTargets,
-      session,
-      logs,
-      weekLogs,
-      recentSessions,
-      dailyNutrition,
-    };
+    return { profile, session, todayTargets, logs, weekLogs, split, recentSessions };
   });
 
-  if (data === undefined) return <div className="text-slate-500">Loading...</div>;
+  if (data === undefined) {
+    return <div className="text-muted">Loading...</div>;
+  }
 
   if (!data.profile) {
+    return <WelcomeGate />;
+  }
+
+  const { session, todayTargets, logs, weekLogs, split, recentSessions } = data;
+
+  if (!session || session.endedAt) {
     return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold mb-2">Welcome to Stimulus</h1>
-        <p className="text-slate-500">
-          Set up your profile to compute calorie and macro targets.
-        </p>
-        <Link
-          href="/onboarding"
-          className="inline-block px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm"
-        >
-          Get started →
-        </Link>
-      </div>
+      <PreSessionView
+        plannedTargets={todayTargets}
+        previousEndedSession={session?.endedAt ? session : null}
+        previousLogs={session?.endedAt ? logs : []}
+        split={split}
+        recentSessions={recentSessions}
+        weekLogs={weekLogs}
+      />
     );
   }
+
+  return <ActiveSessionView session={session} logs={logs} weekLogs={weekLogs} />;
+}
+
+// ============================================================
+// WELCOME GATE — no profile yet
+// ============================================================
+function WelcomeGate() {
+  return (
+    <div className="space-y-4 pt-8">
+      <h1 className="font-display text-5xl font-black tracking-tight">
+        Stimulus<span className="text-accent">.</span>
+      </h1>
+      <p className="text-muted">
+        Train smart and never miss a muscle. Set up your profile to get
+        personalized targets and recommendations.
+      </p>
+      <Link
+        href="/onboarding"
+        className="inline-block px-5 py-3 bg-accent text-accent-foreground rounded-pill text-sm font-semibold active:scale-[0.97] transition-transform"
+      >
+        Get started →
+      </Link>
+    </div>
+  );
+}
+
+// ============================================================
+// PRE-SESSION VIEW
+// ============================================================
+const REGION_CODE: Record<MuscleRegion, string> = {
+  chest: 'CH',
+  back: 'BA',
+  shoulders: 'SH',
+  biceps: 'BI',
+  triceps: 'TR',
+  forearms: 'FO',
+  legs: 'LE',
+  core: 'CO',
+};
+const WEEK_DOW_ORDER: DayOfWeek[] = [1, 2, 3, 4, 5, 6, 0]; // Mon..Sun
+const DOW_LETTER: Record<DayOfWeek, string> = {
+  0: 'S', 1: 'M', 2: 'T', 3: 'W', 4: 'T', 5: 'F', 6: 'S',
+};
+
+function PreSessionView({
+  plannedTargets,
+  previousEndedSession,
+  previousLogs,
+  split,
+  recentSessions,
+  weekLogs,
+}: {
+  plannedTargets: MuscleRegion[];
+  previousEndedSession: WorkoutSession | null;
+  previousLogs: LoggedExercise[];
+  split: WeeklySplit | null;
+  recentSessions: WorkoutSession[];
+  weekLogs: LoggedExercise[];
+}) {
+  const [selected, setSelected] = useState<Set<MuscleRegion>>(
+    new Set(plannedTargets)
+  );
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  useEffect(() => {
+    if (plannedTargets.length > 0 && selected.size === 0) {
+      setSelected(new Set(plannedTargets));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plannedTargets.join(',')]);
+
+  const toggle = (region: MuscleRegion) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(region)) next.delete(region);
+      else next.add(region);
+      return next;
+    });
+  };
+
+  const onStart = async () => {
+    if (selected.size === 0) return;
+    await startSession(Array.from(selected));
+  };
+
+  // ---- Dial + week data ----
+  const today = new Date(todayDate() + 'T00:00:00');
+  const todayDow = today.getDay() as DayOfWeek;
+  const todayLabel = split?.days.find((d) => d.day === todayDow)?.label;
+
+  const week = useMemo<DialDay[]>(() => {
+    const trainedDates = new Set(
+      recentSessions.filter((s) => s.endedAt).map((s) => s.date)
+    );
+    const mondayOffset = todayDow === 0 ? -6 : 1 - todayDow;
+    return WEEK_DOW_ORDER.map((dow, i) => {
+      const d = new Date(today);
+      d.setDate(today.getDate() + mondayOffset + i);
+      const dateStr = localDateStr(d);
+      const planned = split?.days.find((sd) => sd.day === dow)?.targetRegions ?? [];
+      let state: DialDay['state'];
+      if (trainedDates.has(dateStr)) state = 'trained';
+      else if (dateStr === todayDate()) state = 'today';
+      else if (planned.length === 0) state = 'rest';
+      else state = 'planned';
+      return { letter: DOW_LETTER[dow], state };
+    });
+  }, [recentSessions, split, todayDow]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const streak = useMemo(() => computeStreak(recentSessions, today), [recentSessions]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const selectedArr = Array.from(selected);
+  const focus = useMemo(() => {
+    if (selected.size === 0) return 'Rest';
+    if (todayLabel && setsEqual(selected, new Set(plannedTargets))) return todayLabel;
+    if (selected.size === 1) return REGION_LABEL[selectedArr[0]];
+    return todayLabel ?? 'Custom';
+  }, [selected, todayLabel, plannedTargets]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const chips = selectedArr.map((r) => REGION_CODE[r]);
+  const plannedSets = selected.size * 5;
+  const estMin = Math.round(plannedSets * 3.5);
+
+  const todayStr = todayDate();
+  const headerDate = today
+    .toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
+    .toUpperCase();
+
+  return (
+    <div className="space-y-7">
+      <header className="flex items-baseline justify-between">
+        <div className="font-mono text-[11px] uppercase tracking-label text-faint">
+          {headerDate}
+        </div>
+        <motion.button
+          onClick={() => setPickerOpen((o) => !o)}
+          whileTap={{ scale: 0.95 }}
+          className="font-mono text-[11px] uppercase tracking-label text-accent"
+        >
+          {pickerOpen ? 'Done ✓' : 'Swap →'}
+        </motion.button>
+      </header>
+
+      <TrainDial focus={focus} chips={chips} days={week} />
+
+      {/* Stats row */}
+      <div className="flex items-stretch justify-between text-center">
+        <Stat value={String(streak)} label="Day streak" />
+        <Divider />
+        <Stat value={`${estMin}`} suffix="m" label="Est. time" />
+        <Divider />
+        <Stat value={String(plannedSets)} label="Planned sets" />
+      </div>
+
+      {/* Swap picker */}
+      <AnimatePresence initial={false}>
+        {pickerOpen && (
+          <motion.section
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 36 }}
+            className="overflow-hidden"
+          >
+            <h2 className="font-mono text-xs uppercase tracking-label text-faint mb-3">
+              Today&apos;s muscle groups
+            </h2>
+            <div className="grid grid-cols-2 gap-2">
+              {ALL_REGIONS.map((region) => {
+                const isOn = selected.has(region);
+                return (
+                  <motion.button
+                    key={region}
+                    onClick={() => toggle(region)}
+                    whileTap={{ scale: 0.95 }}
+                    className={
+                      'px-4 py-3 rounded-xl border text-sm font-medium transition-colors ' +
+                      (isOn
+                        ? 'border-accent bg-accent text-accent-foreground'
+                        : 'border-line bg-surface text-content hover:border-line-strong')
+                    }
+                  >
+                    {REGION_LABEL[region]}
+                  </motion.button>
+                );
+              })}
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      <motion.button
+        onClick={onStart}
+        disabled={selected.size === 0}
+        whileTap={{ scale: 0.97 }}
+        className="w-full px-5 py-4 bg-accent text-accent-foreground rounded-pill font-semibold text-base disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        {selected.size === 0 ? 'Pick a muscle group' : 'Start session →'}
+      </motion.button>
+
+      {previousEndedSession && previousLogs.length > 0 && (
+        <div className="rounded-xl bg-surface border border-line p-3 text-sm">
+          <span className="text-muted">Earlier today:</span>{' '}
+          <span className="text-content">
+            {previousLogs.length}{' '}
+            {previousLogs.length === 1 ? 'exercise' : 'exercises'} ·{' '}
+            {previousEndedSession.targetRegions.map((r) => REGION_LABEL[r]).join(', ')}
+          </span>
+        </div>
+      )}
+
+      {/* Weekly sets — what to focus on this week */}
+      <WeeklySetsChart weekLogs={weekLogs} />
+
+      {/* Volume over time — progress signal, collapsed by default */}
+      <VolumeTrend />
+
+      {/* History folded under today's view — scroll to reach it. */}
+      <RecentSessions />
+    </div>
+  );
+}
+
+function Stat({ value, label, suffix }: { value: string; label: string; suffix?: string }) {
+  return (
+    <div className="flex-1">
+      <div className="text-2xl font-extrabold tabular-nums leading-none">
+        {value}
+        {suffix && <span className="text-sm text-muted font-semibold">{suffix}</span>}
+      </div>
+      <div className="font-mono text-[10px] uppercase tracking-label text-faint mt-1">
+        {label}
+      </div>
+    </div>
+  );
+}
+
+function Divider() {
+  return <div className="w-px self-stretch bg-line mx-1" />;
+}
+
+// ---- date / streak helpers ----
+function localDateStr(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function setsEqual<T>(a: Set<T>, b: Set<T>): boolean {
+  if (a.size !== b.size) return false;
+  for (const v of a) if (!b.has(v)) return false;
+  return true;
+}
+
+/** Consecutive days with a completed session, ending today or yesterday. */
+function computeStreak(recent: WorkoutSession[], today: Date): number {
+  const trained = new Set(recent.filter((s) => s.endedAt).map((s) => s.date));
+  const cursor = new Date(today);
+  // If today isn't trained yet, an active streak can still run through yesterday.
+  if (!trained.has(localDateStr(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (trained.has(localDateStr(cursor))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+// ============================================================
+// ACTIVE SESSION VIEW
+// ============================================================
+function ActiveSessionView({
+  session,
+  logs,
+  weekLogs,
+}: {
+  session: import('@/types').WorkoutSession;
+  logs: import('@/types').LoggedExercise[];
+  weekLogs: import('@/types').LoggedExercise[];
+}) {
+  const router = useRouter();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [editingTargets, setEditingTargets] = useState(false);
+  const [focusedMuscle, setFocusedMuscle] = useState<Muscle | null>(null);
+
+  const coverage = useMemo(
+    () =>
+      session.targetRegions.length > 0
+        ? regionCoverage(session.targetRegions, logs)
+        : [],
+    [session.targetRegions, logs]
+  );
+
+  const bodyMapData = useMemo(() => {
+    if (session.targetRegions.length === 0) return [];
+    const targetSet = new Set(session.targetRegions);
+    const allCov = globalCoverage(logs);
+    return allCov.map((c) => ({
+      muscle: c.muscle,
+      region: c.region,
+      bestActivation: c.bestActivation,
+      coverageScore: c.coverageScore,
+      threshold: c.threshold,
+      isWellCovered: c.isWellCovered,
+      isInTarget: targetSet.has(c.region),
+    }));
+  }, [session.targetRegions, logs]);
+
+  const recommendations = useMemo<ExerciseRecommendation[]>(() => {
+    if (session.targetRegions.length === 0) return [];
+    const opts = {
+      targetRegions: session.targetRegions,
+      logged: logs,
+      available: FULL_GYM_EQUIPMENT,
+      weekLogged: weekLogs,
+      limit: 5,
+    };
+    return focusedMuscle
+      ? recommendForMuscle(focusedMuscle, opts)
+      : recommend(opts);
+  }, [session.targetRegions, logs, weekLogs, focusedMuscle]);
+
+  const rankingItems: MuscleRankingItem[] = coverage;
+
+  const incidentalItems: MuscleRankingItem[] = useMemo(() => {
+    return bodyMapData
+      .filter((d) => !d.isInTarget && d.coverageScore > 0)
+      .map((d) => ({
+        muscle: d.muscle,
+        region: d.region!,
+        bestActivation: d.bestActivation,
+        coverageScore: d.coverageScore,
+        threshold: d.threshold,
+        isWellCovered: d.isWellCovered,
+      }));
+  }, [bodyMapData]);
+
+  const onMuscleListClick = (muscle: Muscle) => {
+    setFocusedMuscle((prev) => (prev === muscle ? null : muscle));
+  };
+
+  const onLog = async (exerciseId: string) => {
+    const ex = getExercise(exerciseId);
+    const scheme = ex ? suggestedSchemeFor(ex) : null;
+    // Pre-fill sets/reps so logging stays one tap: prefer "same as the
+    // last time you did this lift," else the suggested scheme defaults.
+    const last = await getLastEntryForExercise(exerciseId);
+    const sets = last?.sets ?? (scheme ? defaultSetsFor(scheme) : undefined);
+    const reps = last?.reps ?? (scheme ? defaultRepsFor(scheme) : undefined);
+    await logExercise(session.id, exerciseId, { sets, reps });
+    setFocusedMuscle(null);
+  };
+
+  const onUnlog = async (logId: string) => {
+    if (!confirm('Remove this exercise from the session?')) return;
+    await unlogExercise(logId);
+  };
+
+  const onClearAll = async () => {
+    const count = logs.length;
+    if (count === 0) return;
+    const msg =
+      count === 1
+        ? 'Remove the logged exercise from this session?'
+        : `Remove all ${count} logged exercises from this session?`;
+    if (!confirm(msg)) return;
+    await clearSessionLogs(session.id);
+    setFocusedMuscle(null);
+  };
+
+  const onEnd = async () => {
+    if (logs.length === 0) {
+      if (!confirm('No exercises logged. Discard this session?')) return;
+      const { deleteSession } = await import('@/repositories/workout');
+      await deleteSession(session.id);
+      router.push('/');
+      return;
+    }
+    if (!confirm('End this workout session?')) return;
+    await endSession(session.id);
+    router.push(`/workout/summary/${session.id}`);
+  };
+
+  const allCovered =
+    coverage.length > 0 && coverage.every((c) => c.isWellCovered);
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold">
-          {greetingForTime()}
-          {data.profile.name && data.profile.name.trim()
-            ? `, ${data.profile.name.trim().split(/\s+/)[0]}`
-            : ''}
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          {todayDateFormatted()}
-        </p>
+      <header className="flex items-baseline justify-between flex-wrap gap-2">
+        <div>
+          <div className="font-mono text-xs uppercase tracking-label text-accent">
+            ● Live
+          </div>
+          <h1 className="font-display text-3xl font-black tracking-tight">In progress</h1>
+          <div className="flex items-baseline gap-3 flex-wrap mt-1">
+            <button
+              onClick={() => setEditingTargets((v) => !v)}
+              className="text-sm text-muted hover:text-content"
+            >
+              Training:{' '}
+              <span className="text-content font-medium">
+                {session.targetRegions.map((r) => REGION_LABEL[r]).join(', ')}
+              </span>{' '}
+              <span className="text-accent underline">change for today</span>
+            </button>
+            <Link
+              href="/profile"
+              className="text-sm text-faint hover:text-muted"
+            >
+              Edit split →
+            </Link>
+          </div>
+        </div>
+        <motion.button
+          onClick={onEnd}
+          whileTap={{ scale: 0.95 }}
+          className="px-4 py-2 text-sm border border-line rounded-pill hover:bg-surface"
+        >
+          End session
+        </motion.button>
       </header>
 
-      {/* Hero: calorie ring + macro stack */}
-      <CalorieHero
-        calories={data.dailyNutrition.caloriesKcal}
-        targetCalories={data.targets!.calorieTargetKcal}
-        protein={data.dailyNutrition.proteinG}
-        targetProtein={data.targets!.proteinG}
-        carbs={data.dailyNutrition.carbsG}
-        targetCarbs={data.targets!.carbsG}
-        fat={data.dailyNutrition.fatG}
-        targetFat={data.targets!.fatG}
-      />
+      {editingTargets && (
+        <EditTargetsInline
+          session={session}
+          onClose={() => setEditingTargets(false)}
+        />
+      )}
 
-      {/* Today's training */}
-      <TodaysTrainingCard
-        todayTargets={data.todayTargets}
-        session={data.session}
-        loggedCount={data.logs.length}
-      />
+      {session.targetRegions.length > 0 && (
+        <CoverageView
+          rankingItems={rankingItems}
+          bodyData={bodyMapData}
+          incidentalItems={incidentalItems}
+          rankingMode="grouped"
+          onMuscleListClick={onMuscleListClick}
+          focusedMuscle={focusedMuscle}
+        />
+      )}
 
-      {/* Week-at-a-glance */}
-      <WeekCalendar
-        recentSessions={data.recentSessions}
-        split={data.split}
-      />
+      <section>
+        <div className="flex items-baseline justify-between mb-3">
+          <h2 className="font-mono text-xs uppercase tracking-label text-faint">
+            {focusedMuscle ? `Best for ${MUSCLE_LABEL[focusedMuscle]}` : 'What to do next'}
+          </h2>
+          {!searchOpen && (
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="text-sm text-accent hover:underline"
+            >
+              Search →
+            </button>
+          )}
+        </div>
 
-      {/* Weekly volume snapshot */}
-      <WeeklyVolumeCard weekLogs={data.weekLogs} />
+        {focusedMuscle && (
+          <div className="rounded-xl bg-surface border border-line px-3 py-2 mb-3 text-sm flex items-center justify-between">
+            <span className="text-content">
+              Showing exercises that target {MUSCLE_LABEL[focusedMuscle]}
+            </span>
+            <button
+              onClick={() => setFocusedMuscle(null)}
+              className="text-xs text-accent hover:underline"
+            >
+              Show all
+            </button>
+          </div>
+        )}
+
+        {searchOpen ? (
+          <ExerciseSearch
+            onLog={async (id) => {
+              await onLog(id);
+              setSearchOpen(false);
+            }}
+            onClose={() => setSearchOpen(false)}
+            excludeIds={new Set(logs.map((l) => l.exerciseId))}
+          />
+        ) : allCovered ? (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+            className="rounded-xl bg-surface border border-accent/40 p-4 text-sm"
+          >
+            <div className="font-semibold text-accent mb-1">Session complete ✓</div>
+            <div className="text-muted">
+              Every target muscle is covered. Tap End session, or keep going if
+              you have more in you.
+            </div>
+          </motion.div>
+        ) : recommendations.length === 0 ? (
+          <div className="text-sm text-muted italic">
+            No recommendations available. Try Search.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {recommendations.map((rec) => (
+                <RecommendationCard key={rec.exercise.id} rec={rec} onLog={onLog} />
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+      </section>
+
+      {logs.length > 0 && (
+        <section>
+          <div className="flex items-baseline justify-between mb-3">
+            <h2 className="font-mono text-xs uppercase tracking-label text-faint">
+              Logged this session ({logs.length})
+            </h2>
+            {logs.length >= 2 && (
+              <button
+                onClick={onClearAll}
+                className="text-xs text-muted hover:text-rose-400 transition-colors"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+          <div className="space-y-2">
+            {logs.map((log) => (
+              <LoggedExerciseRow key={log.id} log={log} onUnlog={onUnlog} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
 
 // ============================================================
-// CALORIE RING + MACROS
+// SUBCOMPONENTS
 // ============================================================
-
-function CalorieHero({
-  calories,
-  targetCalories,
-  protein,
-  targetProtein,
-  carbs,
-  targetCarbs,
-  fat,
-  targetFat,
-}: {
-  calories: number;
-  targetCalories: number;
-  protein: number;
-  targetProtein: number;
-  carbs: number;
-  targetCarbs: number;
-  fat: number;
-  targetFat: number;
-}) {
-  const pct = Math.min(100, targetCalories > 0 ? (calories / targetCalories) * 100 : 0);
-  const remaining = Math.max(0, targetCalories - calories);
-
-  return (
-    <section className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5">
-      <div className="flex items-center gap-4 sm:gap-6 flex-wrap justify-center sm:justify-start">
-        {/* Ring */}
-        <div className="flex-shrink-0">
-          <CalorieRing pct={pct} consumed={calories} target={targetCalories} />
-        </div>
-
-        {/* Right side */}
-        <div className="flex-1 min-w-full sm:min-w-[240px] space-y-3">
-          <div>
-            <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-1">
-              Calories today
-            </div>
-            <div className="text-sm">
-              <span className="text-slate-700 dark:text-slate-300">
-                {Math.round(remaining)} kcal left
-              </span>
-              <span className="text-slate-400 mx-2">·</span>
-              <span className="text-slate-500">
-                Target {Math.round(targetCalories).toLocaleString()}
-              </span>
-            </div>
-          </div>
-
-          <MacroBar label="Protein" value={protein} target={targetProtein} color="bg-pink-500" />
-          <MacroBar label="Carbs" value={carbs} target={targetCarbs} color="bg-amber-500" />
-          <MacroBar label="Fat" value={fat} target={targetFat} color="bg-emerald-500" />
-
-          <Link
-            href="/nutrition"
-            className="inline-block text-sm text-blue-500 hover:text-blue-600 mt-1"
-          >
-            Log a meal →
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 /**
- * SVG ring renderer. Target = full circle. Consumed fills clockwise.
- * Color shifts gracefully:
- *   < 50%: slate    (haven't really started)
- *   50-90%: blue    (good progress)
- *   90-105%: green  (target zone)
- *   > 105%: amber   (over target)
+ * A logged exercise with inline sets × reps steppers. Local state gives
+ * instant feedback on tap; each change persists via updateLoggedExercise
+ * (Dexie liveQuery then refreshes the weekly-volume views). Defaults are
+ * already baked into the log by onLog, so the steppers open on the right
+ * numbers and most users never touch them.
  */
-function CalorieRing({ pct, consumed, target }: { pct: number; consumed: number; target: number }) {
-  const SIZE = 140;
-  const STROKE = 12;
-  const radius = (SIZE - STROKE) / 2;
-  const circumference = 2 * Math.PI * radius;
-  // Clamp to 105% so a slight over doesn't overflow visually
-  const visualPct = Math.min(105, pct);
-  const dashOffset = circumference * (1 - visualPct / 100);
+function LoggedExerciseRow({
+  log,
+  onUnlog,
+}: {
+  log: LoggedExercise;
+  onUnlog: (logId: string) => void;
+}) {
+  const ex = getExercise(log.exerciseId);
+  const scheme = ex ? suggestedSchemeFor(ex) : null;
+  const [sets, setSets] = useState(
+    log.sets ?? (scheme ? defaultSetsFor(scheme) : 3)
+  );
+  const [reps, setReps] = useState(
+    log.reps ?? (scheme ? defaultRepsFor(scheme) : 10)
+  );
 
-  const color = (() => {
-    if (pct >= 90 && pct <= 105) return '#10b981'; // emerald
-    if (pct > 105) return '#f59e0b'; // amber
-    if (pct >= 50) return '#3b82f6'; // blue
-    return '#94a3b8'; // slate
-  })();
+  const commitSets = (v: number) => {
+    const n = Math.max(1, v);
+    setSets(n);
+    updateLoggedExercise(log.id, { sets: n }).catch(console.error);
+  };
+  const commitReps = (v: number) => {
+    const n = Math.max(1, v);
+    setReps(n);
+    updateLoggedExercise(log.id, { reps: n }).catch(console.error);
+  };
+
+  const name = ex?.name ?? log.exerciseId;
 
   return (
-    <div className="relative" style={{ width: SIZE, height: SIZE }}>
-      <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
-        {/* Background ring */}
-        <circle
-          cx={SIZE / 2}
-          cy={SIZE / 2}
-          r={radius}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={STROKE}
-          className="text-slate-100 dark:text-slate-800"
-        />
-        {/* Progress ring (rotated -90deg to start at top) */}
-        <circle
-          cx={SIZE / 2}
-          cy={SIZE / 2}
-          r={radius}
-          fill="none"
-          stroke={color}
-          strokeWidth={STROKE}
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={dashOffset}
-          transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
-          style={{ transition: 'stroke-dashoffset 600ms, stroke 300ms' }}
-        />
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <div className="text-2xl font-bold tabular-nums">
-          {Math.round(consumed).toLocaleString()}
-        </div>
-        <div className="text-xs text-slate-500">/ {Math.round(target).toLocaleString()}</div>
+    <div className="rounded-xl border border-line bg-surface px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <span className={`text-sm font-medium ${ex ? '' : 'italic text-faint'}`}>
+          {ex ? name : `Unknown: ${name}`}
+        </span>
+        <button
+          onClick={() => onUnlog(log.id)}
+          className="text-faint hover:text-rose-400 text-lg leading-none px-1 -mr-1"
+          aria-label={ex ? `Remove ${ex.name}` : 'Remove unknown exercise'}
+        >
+          ×
+        </button>
+      </div>
+      <div className="flex items-center gap-3">
+        <Stepper label="sets" value={sets} onChange={commitSets} />
+        <span className="text-faint text-xs">×</span>
+        <Stepper label="reps" value={reps} onChange={commitReps} />
+        {scheme && (
+          <span
+            className="ml-auto font-mono text-[10px] uppercase tracking-label text-faint whitespace-nowrap"
+            title={`Suggested: ${scheme.display} — ${scheme.effort}`}
+          >
+            sug {scheme.display}
+          </span>
+        )}
       </div>
     </div>
   );
 }
 
-function MacroBar({
+/** Compact −/+ stepper for a single integer (sets or reps). */
+function Stepper({
   label,
   value,
-  target,
-  color,
+  onChange,
 }: {
   label: string;
   value: number;
-  target: number;
-  color: string;
+  onChange: (v: number) => void;
 }) {
-  const pct = Math.min(100, target > 0 ? (value / target) * 100 : 0);
   return (
-    <div>
-      <div className="flex items-baseline justify-between mb-0.5 text-xs">
-        <span className="font-medium">{label}</span>
-        <span className="text-slate-500 tabular-nums">
-          {Math.round(value)} / {Math.round(target)} g
-        </span>
-      </div>
-      <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-        <div
-          className={`h-full ${color} transition-all duration-300`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
-// ============================================================
-// TODAY'S TRAINING
-// ============================================================
-
-function TodaysTrainingCard({
-  todayTargets,
-  session,
-  loggedCount,
-}: {
-  todayTargets: MuscleRegion[];
-  session: import('@/types').WorkoutSession | null;
-  loggedCount: number;
-}) {
-  // Three states: in-progress, ended, not started.
-  if (session && !session.endedAt) {
-    return (
-      <section className="rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 p-4 flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <div className="text-xs uppercase tracking-wide text-blue-700 dark:text-blue-300 font-semibold mb-1">
-            Workout in progress
-          </div>
-          <div className="text-sm text-slate-700 dark:text-slate-200">
-            <span className="font-medium">
-              {session.targetRegions.map((r) => REGION_LABEL[r]).join(', ')}
-            </span>
-            <span className="text-slate-500 dark:text-slate-400 mx-2">·</span>
-            <span>
-              {loggedCount} {loggedCount === 1 ? 'exercise' : 'exercises'} logged
-            </span>
-          </div>
-        </div>
-        <Link
-          href="/workout"
-          className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-md font-medium"
-        >
-          Continue →
-        </Link>
-      </section>
-    );
-  }
-
-  if (session && session.endedAt) {
-    return (
-      <section className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 p-4 flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <div className="text-xs uppercase tracking-wide text-emerald-700 dark:text-emerald-300 font-semibold mb-1">
-            Today's workout — done ✓
-          </div>
-          <div className="text-sm text-slate-700 dark:text-slate-200">
-            {session.targetRegions.map((r) => REGION_LABEL[r]).join(', ')} ·{' '}
-            {loggedCount} {loggedCount === 1 ? 'exercise' : 'exercises'}
-          </div>
-        </div>
-        <Link
-          href={`/workout/summary/${session.id}`}
-          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-md hover:bg-white dark:hover:bg-slate-800"
-        >
-          Review →
-        </Link>
-      </section>
-    );
-  }
-
-  // Not started — different copy depending on whether today is rest or train day
-  const isRestDay = todayTargets.length === 0;
-
-  return (
-    <section className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 flex items-center justify-between flex-wrap gap-3">
-      <div>
-        <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-1">
-          Today's training
-        </div>
-        {isRestDay ? (
-          <div className="text-sm text-slate-700 dark:text-slate-200">
-            <span className="font-medium">Rest day</span>
-            <span className="text-slate-500 dark:text-slate-400">
-              {' '}— take it easy or train if you want
-            </span>
-          </div>
-        ) : (
-          <div className="text-sm text-slate-700 dark:text-slate-200">
-            Planned:{' '}
-            <span className="font-medium">
-              {todayTargets.map((r) => REGION_LABEL[r]).join(', ')}
-            </span>
-          </div>
-        )}
-      </div>
-      <Link
-        href="/workout"
-        className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-md font-medium"
+    <div className="flex items-center gap-1.5">
+      <motion.button
+        whileTap={{ scale: 0.85 }}
+        onClick={() => onChange(value - 1)}
+        className="w-7 h-7 rounded-lg border border-line text-content hover:border-line-strong flex items-center justify-center text-lg leading-none"
+        aria-label={`Decrease ${label}`}
       >
-        {isRestDay ? 'Train anyway →' : 'Start workout →'}
-      </Link>
-    </section>
-  );
-}
-
-// ============================================================
-// WEEK CALENDAR — 7 day pills showing trained vs rest
-// ============================================================
-
-function WeekCalendar({
-  recentSessions,
-  split,
-}: {
-  recentSessions: import('@/types').WorkoutSession[];
-  split: import('@/types').WeeklySplit | null;
-}) {
-  // Build a 7-day window: 6 days ago through today.
-  // Each entry: date string, day-of-week, planned regions, actual session if any.
-  const days = useMemo(() => {
-    const out: Array<{
-      date: string;
-      dow: DayOfWeek;
-      isToday: boolean;
-      isFuture: boolean;
-      plannedRegions: MuscleRegion[];
-      session: import('@/types').WorkoutSession | null;
-    }> = [];
-    const today = todayDate();
-    for (let i = 6; i >= 0; i--) {
-      const date = dateNDaysAgo(i);
-      const dow = new Date(date + 'T00:00:00').getDay() as DayOfWeek;
-      const planned =
-        split?.days.find((d) => d.day === dow)?.targetRegions ?? [];
-      const session = recentSessions.find((s) => s.date === date) ?? null;
-      out.push({
-        date,
-        dow,
-        isToday: date === today,
-        isFuture: false, // we never show future days in this 7-day window
-        plannedRegions: planned,
-        session,
-      });
-    }
-    return out;
-  }, [recentSessions, split]);
-
-  return (
-    <section className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-      <div className="flex items-baseline justify-between mb-3 flex-wrap gap-x-3 gap-y-1">
-        <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold">
-          Last 7 days
-        </h2>
-        <div className="flex items-baseline gap-3">
-          <Link
-            href="/history"
-            className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-          >
-            View all →
-          </Link>
-          <Link
-            href="/split"
-            className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-          >
-            Edit split →
-          </Link>
+        −
+      </motion.button>
+      <div className="min-w-[1.75rem] text-center tabular-nums leading-none">
+        <div className="text-base font-semibold">{value}</div>
+        <div className="font-mono text-[9px] uppercase tracking-label text-faint mt-0.5">
+          {label}
         </div>
       </div>
-      <div className="grid grid-cols-7 gap-1 sm:gap-2">
-        {days.map((d) => (
-          <DayPill key={d.date} {...d} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function DayPill({
-  date,
-  dow,
-  isToday,
-  plannedRegions,
-  session,
-}: {
-  date: string;
-  dow: DayOfWeek;
-  isToday: boolean;
-  plannedRegions: MuscleRegion[];
-  session: import('@/types').WorkoutSession | null;
-}) {
-  const dayLetter = ['S', 'M', 'T', 'W', 'T', 'F', 'S'][dow];
-  const dayNum = parseInt(date.slice(8, 10), 10);
-
-  // Three states: trained (green), planned not done (slate), rest day (faded)
-  const trained = !!session && session.endedAt !== undefined;
-  const inProgress = !!session && session.endedAt === undefined;
-  const isRest = plannedRegions.length === 0;
-
-  const baseClass =
-    'rounded-lg p-1.5 sm:p-2 text-center text-xs transition-colors flex flex-col items-center justify-center min-h-[48px] sm:min-h-[52px]';
-
-  let stateClass: string;
-  let label: string;
-  if (trained) {
-    stateClass = 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400';
-    label = '✓';
-  } else if (inProgress) {
-    stateClass = 'bg-blue-500/10 border border-blue-500/30 text-blue-700 dark:text-blue-400';
-    label = '...';
-  } else if (isRest) {
-    stateClass = 'bg-slate-50 dark:bg-slate-800/30 border border-transparent text-slate-400';
-    label = 'rest';
-  } else {
-    stateClass = 'bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-slate-500';
-    label = '';
-  }
-
-  const todayClass = isToday ? 'ring-2 ring-blue-500' : '';
-
-  return (
-    <div className={`${baseClass} ${stateClass} ${todayClass}`}>
-      <div className="text-[10px] font-semibold uppercase opacity-70">{dayLetter}</div>
-      <div className="text-sm font-semibold tabular-nums">{dayNum}</div>
-      {label && <div className="text-[10px] mt-0.5">{label}</div>}
+      <motion.button
+        whileTap={{ scale: 0.85 }}
+        onClick={() => onChange(value + 1)}
+        className="w-7 h-7 rounded-lg border border-line text-content hover:border-line-strong flex items-center justify-center text-lg leading-none"
+        aria-label={`Increase ${label}`}
+      >
+        +
+      </motion.button>
     </div>
   );
 }
 
-// ============================================================
-// WEEKLY VOLUME SNAPSHOT
-// ============================================================
-
-function WeeklyVolumeCard({
-  weekLogs,
+function RecommendationCard({
+  rec,
+  onLog,
 }: {
-  weekLogs: import('@/types').LoggedExercise[];
+  rec: ExerciseRecommendation;
+  onLog: (exerciseId: string) => void;
 }) {
-  // Default mode: direct only. Aligns with research literature
-  // (Schoenfeld 2017 "10 sets/week" = direct sets) and matches how
-  // most lifters mentally count their volume.
-  const [mode, setMode] = useState<'direct' | 'total'>('direct');
+  const scheme = suggestedSchemeFor(rec.exercise);
 
-  const topMuscles = useMemo(() => {
-    const volume = computeWeeklyVolume(weekLogs, {
-      includeSecondary: mode === 'total',
-    });
-    const entries = Array.from(volume.entries())
-      .filter(([, sets]) => sets > 0)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5);
-    return entries;
-  }, [weekLogs, mode]);
-
-  if (weekLogs.length === 0) {
-    return (
-      <section className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-        <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-3">
-          Weekly volume
-        </h2>
-        <p className="text-sm text-slate-500 mb-3">
-          Log a workout and your top muscles by weekly sets will appear here.
-        </p>
-        <Link
-          href="/workout"
-          className="inline-block px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm font-medium"
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ type: 'spring', stiffness: 500, damping: 34 }}
+      className="rounded-xl border border-line bg-surface p-4 hover:border-line-strong transition-colors"
+    >
+      <div className="flex items-start justify-between gap-3 mb-2">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="font-semibold">{rec.exercise.name}</h3>
+            <span className="font-mono text-xs text-accent-foreground bg-accent px-2 py-0.5 rounded-pill tabular-nums">
+              {rec.matchScore}
+            </span>
+          </div>
+          <div className="text-xs text-muted mt-0.5">
+            {rec.exercise.type} · {rec.exercise.pattern.replace(/_/g, ' ')}
+          </div>
+          <div
+            className="inline-flex items-center gap-1.5 mt-1.5 text-xs cursor-help"
+            title={scheme.effort}
+          >
+            <span className="text-faint font-mono uppercase tracking-label text-[10px]">
+              Suggested
+            </span>
+            <span className="text-content font-medium tabular-nums">
+              {scheme.display}
+            </span>
+            <span className="text-faint text-[10px]">ⓘ</span>
+          </div>
+        </div>
+        <motion.button
+          onClick={() => onLog(rec.exercise.id)}
+          whileTap={{ scale: 0.9 }}
+          className="px-4 py-2 bg-accent text-accent-foreground text-sm font-semibold rounded-pill whitespace-nowrap"
         >
-          Start a workout →
-        </Link>
-      </section>
-    );
-  }
-
-  // Schoenfeld 2017: 10 direct sets/week is the typical hypertrophy
-  // floor. We use 10 in direct mode to match that exactly. In total
-  // mode we use 12 since secondary contributions inflate the count.
-  const FLOOR_SETS = mode === 'direct' ? 10 : 12;
-
-  return (
-    <section className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-      <div className="flex items-baseline justify-between mb-3 flex-wrap gap-2">
-        <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold">
-          Weekly volume — top muscles
-        </h2>
-        {/* Mode toggle */}
-        <div className="flex items-center gap-0 rounded-md border border-slate-200 dark:border-slate-700 overflow-hidden text-xs">
-          <button
-            onClick={() => setMode('direct')}
-            className={
-              'px-2.5 py-1 transition-colors ' +
-              (mode === 'direct'
-                ? 'bg-blue-500 text-white'
-                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800')
-            }
-          >
-            Direct
-          </button>
-          <button
-            onClick={() => setMode('total')}
-            className={
-              'px-2.5 py-1 transition-colors ' +
-              (mode === 'total'
-                ? 'bg-blue-500 text-white'
-                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800')
-            }
-          >
-            + Incidental
-          </button>
+          Log it
+        </motion.button>
+      </div>
+      {rec.reasons.length > 0 && (
+        <ul className="text-xs text-muted space-y-0.5 mt-2">
+          {rec.reasons.map((r, i) => (
+            <li key={i}>· {r}</li>
+          ))}
+        </ul>
+      )}
+      {rec.fillsMuscles.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {rec.fillsMuscles.map((m) => (
+            <span
+              key={m}
+              className="font-mono text-[10px] uppercase tracking-label bg-surface-muted text-muted px-2 py-0.5 rounded-pill"
+            >
+              {MUSCLE_LABEL[m]}
+            </span>
+          ))}
         </div>
-      </div>
-      <div className="space-y-2">
-        {topMuscles.map(([muscle, sets]) => (
-          <VolumeRow key={muscle} muscle={muscle} sets={sets} floor={FLOOR_SETS} />
-        ))}
-      </div>
-      <div className="text-xs text-slate-400 dark:text-slate-500 mt-3 leading-relaxed">
-        {mode === 'direct' ? (
-          <>
-            Counts only sets where the muscle is the primary mover.
-            Bars compare to 10 sets/week — Schoenfeld 2017&apos;s
-            hypertrophy floor.
-          </>
-        ) : (
-          <>
-            Includes incidental stimulus from compounds (secondary
-            movers count as ½ a set). Bars compare to ~12 fractional
-            sets.
-          </>
-        )}
-      </div>
-    </section>
+      )}
+      {rec.variantIds.length > 0 && (
+        <div className="text-xs text-muted mt-2">
+          Or try:{' '}
+          {rec.variantIds
+            .slice(0, 3)
+            .map((id) => getExercise(id)?.name ?? id)
+            .join(' · ')}
+        </div>
+      )}
+      <a
+        href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
+          rec.exercise.name + ' proper form'
+        )}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 text-xs text-accent hover:underline mt-2"
+      >
+        Learn how →
+      </a>
+    </motion.div>
   );
 }
 
-function VolumeRow({ muscle, sets, floor }: { muscle: Muscle; sets: number; floor: number }) {
-  const pct = Math.min(100, (sets / floor) * 100);
-  const overFloor = sets >= floor;
+function ExerciseSearch({
+  onLog,
+  onClose,
+  excludeIds,
+}: {
+  onLog: (id: string) => void;
+  onClose: () => void;
+  excludeIds: Set<string>;
+}) {
+  const [query, setQuery] = useState('');
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const pool = EXERCISES.filter((e) => !excludeIds.has(e.id));
+    if (!q) return pool.slice(0, 12);
+    return pool.filter((e) => e.name.toLowerCase().includes(q)).slice(0, 20);
+  }, [query, excludeIds]);
 
   return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className="w-32 sm:w-36 truncate text-slate-700 dark:text-slate-200 font-medium">
-        {MUSCLE_LABEL[muscle]}
-      </span>
-      <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-        <div
-          className={`h-full transition-all duration-300 ${overFloor ? 'bg-emerald-500' : 'bg-blue-500'}`}
-          style={{ width: `${pct}%` }}
+    <div className="rounded-xl border border-line bg-surface p-3">
+      <div className="flex items-center gap-2 mb-3">
+        <input
+          type="text"
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name..."
+          className="flex-1 px-3 py-2 rounded-xl border border-line bg-surface-muted text-sm focus:outline-none focus:ring-2 focus:ring-accent"
         />
+        <button
+          onClick={onClose}
+          className="text-sm text-muted hover:text-content px-2"
+        >
+          Cancel
+        </button>
       </div>
-      <span className="text-sm tabular-nums w-16 text-right font-semibold">
-        {sets.toFixed(1)}
-        <span className="text-xs text-slate-400 font-normal"> sets</span>
-      </span>
+      {matches.length === 0 ? (
+        <div className="text-sm text-muted italic py-2">No matches.</div>
+      ) : (
+        <div className="space-y-1 max-h-80 overflow-y-auto">
+          {matches.map((ex) => (
+            <button
+              key={ex.id}
+              onClick={() => onLog(ex.id)}
+              className="w-full flex items-center justify-between px-2 py-2 rounded-lg text-sm text-left hover:bg-surface-muted"
+            >
+              <span>{ex.name}</span>
+              <span className="text-xs text-faint">
+                {ex.type} · {ex.pattern.replace(/_/g, ' ')}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-// ============================================================
-// HELPERS
-// ============================================================
+function EditTargetsInline({
+  session,
+  onClose,
+}: {
+  session: import('@/types').WorkoutSession;
+  onClose: () => void;
+}) {
+  const [selected, setSelected] = useState<Set<MuscleRegion>>(
+    new Set(session.targetRegions)
+  );
 
-function greetingForTime(): string {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
-}
+  const toggle = (region: MuscleRegion) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(region)) next.delete(region);
+      else next.add(region);
+      return next;
+    });
+  };
 
-function todayDateFormatted(): string {
-  // "Friday, May 1" — locale-agnostic but readable
-  return new Date().toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  });
+  const onSave = async () => {
+    await updateSessionTargets(session.id, Array.from(selected));
+    onClose();
+  };
+
+  return (
+    <div className="rounded-xl bg-surface border border-line p-4 space-y-3">
+      <div className="text-sm font-medium">Edit target muscle groups</div>
+      <div className="flex flex-wrap gap-2">
+        {ALL_REGIONS.map((region) => {
+          const isOn = selected.has(region);
+          return (
+            <button
+              key={region}
+              onClick={() => toggle(region)}
+              className={
+                'px-3 py-1.5 rounded-pill border text-sm transition-colors active:scale-[0.96] transition-transform ' +
+                (isOn
+                  ? 'border-accent bg-accent text-accent-foreground'
+                  : 'border-line hover:border-line-strong')
+              }
+            >
+              {REGION_LABEL[region]}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex gap-2">
+        <button
+          onClick={onSave}
+          disabled={selected.size === 0}
+          className="px-4 py-1.5 bg-accent text-accent-foreground text-sm font-semibold rounded-pill disabled:opacity-40"
+        >
+          Save
+        </button>
+        <button
+          onClick={onClose}
+          className="px-4 py-1.5 text-sm text-muted hover:text-content"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
 }

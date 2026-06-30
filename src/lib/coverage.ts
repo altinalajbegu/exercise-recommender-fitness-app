@@ -35,6 +35,17 @@ const COVERAGE_TIER_LOW = 2.0;       // heavy indirect stimulus → less direct 
 const COVERAGE_TIER_STANDARD = 3.0;  // moderate indirect stimulus
 const COVERAGE_TIER_HIGH = 4.0;      // little indirect stimulus → needs deliberate work
 
+// DIRECT-WORK REQUIREMENT (target muscles only).
+// If you deliberately TARGET a muscle today, spillover alone shouldn't mark
+// it "done" — you chose to train it, so you want direct (primary) work.
+// Example: on a push day, benching hits triceps as a SECONDARY; the old model
+// let ~2 presses "cover" triceps (LOW threshold 2.0) and stopped recommending
+// triceps isolations. Now, until a target muscle gets at least one PRIMARY
+// hit, its effective threshold is raised by this bump — so secondary spillover
+// can't quietly satisfy it, and the recommender keeps surfacing direct work.
+// Incidental (non-target) muscles are unaffected; this lives in regionCoverage.
+const DIRECT_WORK_THRESHOLD_BUMP = 2.0;
+
 export const MUSCLE_COVERAGE_THRESHOLD: Record<Muscle, number> = {
   // Chest — differentiated by spillover from typical pressing.
   // Upper chest needs deliberate work (incline angles); mid chest gets
@@ -91,7 +102,11 @@ export const ACTIVATION_WEIGHT: Record<ActivationLevel, number> = {
 // === Weekly volume (sets/week) — research-backed ===
 // Per Pelland 2024 meta-regression: count fractional sets where
 // primary movers = 1.0, secondary = 0.5, tertiary ≈ 0.
-// Industry default: ~3 working sets per logged exercise.
+// SETS_PER_LOGGED_EXERCISE is the DEFAULT/FALLBACK set count, used only
+// when a log has no recorded `sets` — i.e. logs from before set
+// tracking (the v3 migration backfills these) and pure-logic test
+// fixtures. Live logs now carry their real set count, which the volume
+// functions below prefer via `log.sets ?? SETS_PER_LOGGED_EXERCISE`.
 export const SETS_PER_LOGGED_EXERCISE = 3;
 export const FRACTIONAL_SET_PER_ACTIVATION: Record<ActivationLevel, number> = {
   primary: 1.0,
@@ -121,8 +136,11 @@ function maxLevel(
 
 /**
  * Coverage map from logged exercises in the CURRENT session.
- * Re-logging the same exercise doesn't double-count — per the user's
- * decision, since we don't track sets a duplicate log is meaningless.
+ * Session coverage is binary-ish (is this muscle stimulated, and how
+ * directly) — it drives the body map, not volume — so we dedupe by
+ * exerciseId. Adding sets is done by adjusting a log's set count, not
+ * by logging the exercise twice, so a duplicate log stays meaningless
+ * here. (Weekly VOLUME, which does care about set counts, is below.)
  */
 export function computeCoverage(
   logged: LoggedExercise[]
@@ -184,6 +202,7 @@ export function regionCoverage(
   MuscleCoverage & {
     coverageScore: number;
     threshold: number;
+    effectiveThreshold: number;
     isWellCovered: boolean;
   }
 > {
@@ -198,6 +217,16 @@ export function regionCoverage(
     const existing = coverage.get(muscle);
     const score = muscleCoverageScore(muscle, logged);
     const threshold = MUSCLE_COVERAGE_THRESHOLD[muscle];
+    // Target-aware: a deliberately-targeted muscle isn't "well covered"
+    // from secondary spillover alone — it needs at least one direct
+    // (primary) hit. Until then, raise the bar so the recommender keeps
+    // pushing direct work. `effectiveThreshold` also drives the gap used
+    // for ranking (see findUnderCoveredMuscles); `threshold` stays the
+    // base value for display (the body-map tick).
+    const gotPrimary = existing?.bestActivation === 'primary';
+    const effectiveThreshold = gotPrimary
+      ? threshold
+      : threshold + DIRECT_WORK_THRESHOLD_BUMP;
     return {
       muscle,
       region: MUSCLE_REGION[muscle],
@@ -205,7 +234,8 @@ export function regionCoverage(
       hitByExerciseIds: existing?.hitByExerciseIds ?? [],
       coverageScore: score,
       threshold,
-      isWellCovered: score >= threshold,
+      effectiveThreshold,
+      isWellCovered: score >= effectiveThreshold,
     };
   });
 }
@@ -227,7 +257,10 @@ export function findUnderCoveredMuscles(
       region: c.region,
       coverageScore: c.coverageScore,
       threshold: c.threshold,
-      gap: c.threshold - c.coverageScore,
+      // Gap is measured against the EFFECTIVE threshold so a target
+      // muscle that's only had spillover (no direct work) keeps a
+      // positive gap and stays in the recommendation pool.
+      gap: c.effectiveThreshold - c.coverageScore,
     }))
     .sort((a, b) => b.gap - a.gap);
 }
@@ -270,7 +303,7 @@ export function computeWeeklyVolume(
       // Skip non-primary activations when in direct-only mode
       if (!includeSecondary && activation.level !== 'primary') continue;
       const contribution =
-        SETS_PER_LOGGED_EXERCISE *
+        (log.sets ?? SETS_PER_LOGGED_EXERCISE) *
         FRACTIONAL_SET_PER_ACTIVATION[activation.level];
       if (contribution === 0) continue;
       volume.set(
@@ -287,6 +320,114 @@ export function weeklyStatusFor(setsThisWeek: number): WeeklyStatus {
   if (setsThisWeek < WEEKLY_VOLUME_FLOOR_SETS) return 'behind';
   if (setsThisWeek > WEEKLY_VOLUME_CEILING_SETS) return 'ahead';
   return 'on_track';
+}
+
+// ============================================================
+// WEEKLY VOLUME LANDMARKS (per muscle group)
+// ============================================================
+//
+// The flat 10-set floor is a useful first approximation, but real
+// volume tolerance is PER MUSCLE GROUP. Renaissance Periodization
+// (Israetel) popularized "volume landmarks" — weekly working-set
+// ranges that bound productive training:
+//
+//   MEV — Minimum Effective Volume: growth starts here. Below it
+//         you're maintaining at best.
+//   MAV — Maximum Adaptive Volume: the sweet spot. The most you
+//         can grow from while still recovering. Aim here.
+//   MRV — Maximum Recoverable Volume: the ceiling. Past it, sets
+//         add fatigue without extra growth (junk volume).
+//
+// So the productive band is MEV→MRV, with MAV the target inside it.
+//
+// Honesty caveats (the owner surfaces citations as credibility, so
+// these matter): RP's published landmarks are per muscle (chest,
+// back, biceps, …). Our `chest/back/shoulders/biceps/triceps/
+// forearms/core` map ~1:1. `legs` is a COMBINED group (quads +
+// hamstrings + glutes + calves), so its group landmarks are a rough
+// aggregate, not a single RP figure. The drilldown shows each leg
+// muscle against its OWN landmark (MUSCLE_VOLUME_LANDMARKS below) so the
+// aggregate can't hide an untrained head.
+// These are population ranges; individual MRV varies and is found by
+// pushing volume until recovery suffers. Tunable.
+export interface VolumeLandmarks {
+  mev: number; // growth floor
+  mav: number; // sweet-spot target
+  mrv: number; // recoverable ceiling
+}
+
+export const REGION_VOLUME_LANDMARKS: Record<MuscleRegion, VolumeLandmarks> = {
+  chest: { mev: 10, mav: 18, mrv: 22 },
+  back: { mev: 10, mav: 19, mrv: 25 },
+  shoulders: { mev: 10, mav: 18, mrv: 26 }, // side/rear delts drive the need
+  biceps: { mev: 8, mav: 15, mrv: 24 },
+  triceps: { mev: 6, mav: 12, mrv: 18 }, // gets indirect work from pressing
+  forearms: { mev: 4, mav: 9, mrv: 16 }, // lots of incidental grip work
+  legs: { mev: 12, mav: 20, mrv: 28 }, // rough roll-up; see MUSCLE_VOLUME_LANDMARKS
+  core: { mev: 6, mav: 16, mrv: 25 }, // also hit indirectly by compounds
+};
+
+// Per-muscle landmarks for muscles that have their OWN published RP
+// figure AND whose region-level aggregate hides real imbalance —
+// currently the LEG muscles. The `legs` bar rolls quads+hams+glutes+
+// calves into one, so it can read "productive" while three of the four
+// sit untrained; the weekly-sets drilldown uses these to show each leg
+// muscle against its own MEV/MAV/MRV. Muscles with no entry here
+// (adductors/abductors, and other groups' heads that lack a separate RP
+// figure) fall back to the plain distribution view. Weekly DIRECT sets,
+// per RP/Israetel; tunable.
+export const MUSCLE_VOLUME_LANDMARKS: Partial<Record<Muscle, VolumeLandmarks>> = {
+  quads: { mev: 8, mav: 14, mrv: 20 },
+  hamstrings: { mev: 6, mav: 11, mrv: 18 },
+  glutes: { mev: 4, mav: 10, mrv: 16 }, // low direct MEV — lots of indirect work
+  calves: { mev: 8, mav: 14, mrv: 20 },
+};
+
+// Below MEV you're not maximizing growth; MEV→MRV is the productive
+// range; past MRV is overreaching. MAV is the target tick inside the
+// productive band, not its own zone.
+export type VolumeZone = 'under' | 'productive' | 'over';
+export function classifyVolume(sets: number, lm: VolumeLandmarks): VolumeZone {
+  if (sets < lm.mev) return 'under';
+  if (sets > lm.mrv) return 'over';
+  return 'productive';
+}
+
+/**
+ * Weekly DIRECT working sets per muscle GROUP — the unit lifters
+ * actually count ("I did 16 sets of back this week") and the unit RP
+ * landmarks are defined in.
+ *
+ * Counting rule: each logged exercise contributes SETS_PER_LOGGED_
+ * EXERCISE sets to a region ONCE if it's a PRIMARY mover for any
+ * muscle in that region. Counting per-region (not per-muscle-head)
+ * is what avoids double-counting an exercise that's primary on two
+ * heads of the same group (e.g. a press primary on mid + lower chest
+ * would otherwise count twice). Secondary/tertiary spillover is not
+ * "direct" work, matching how the literature counts sets.
+ *
+ * An exercise primary in two DIFFERENT regions (rare) counts toward
+ * both — it genuinely is direct work for each.
+ */
+export function computeWeeklyGroupVolume(
+  weekLogged: LoggedExercise[]
+): Map<MuscleRegion, number> {
+  const volume = new Map<MuscleRegion, number>();
+  for (const log of weekLogged) {
+    const ex = getExercise(log.exerciseId);
+    if (!ex) continue;
+    const primaryRegions = new Set<MuscleRegion>();
+    for (const act of ex.activations) {
+      if (act.level === 'primary') {
+        primaryRegions.add(MUSCLE_REGION[act.muscle]);
+      }
+    }
+    const setCount = log.sets ?? SETS_PER_LOGGED_EXERCISE;
+    for (const region of primaryRegions) {
+      volume.set(region, (volume.get(region) ?? 0) + setCount);
+    }
+  }
+  return volume;
 }
 
 /**

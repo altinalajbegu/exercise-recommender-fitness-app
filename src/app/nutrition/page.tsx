@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
+import { motion } from 'motion/react';
 import { getProfile, computeTargets } from '@/repositories/profile';
 import {
   getTodayMeals,
@@ -49,7 +50,7 @@ export default function NutritionPage() {
   });
 
   if (data === undefined) {
-    return <div className="text-slate-500">Loading...</div>;
+    return <div className="text-muted">Loading...</div>;
   }
 
   if (!data.profile) {
@@ -58,9 +59,12 @@ export default function NutritionPage() {
 
   return (
     <div className="space-y-8">
-      <header>
-        <h1 className="text-2xl font-semibold">Nutrition</h1>
-        <p className="text-sm text-slate-500 mt-1">
+      <header className="space-y-1">
+        <div className="font-mono text-xs uppercase tracking-label text-faint">
+          Today
+        </div>
+        <h1 className="font-display text-5xl font-black tracking-tight">Fuel.</h1>
+        <p className="text-sm text-muted">
           Describe what you ate. AI estimates the macros.
         </p>
       </header>
@@ -88,13 +92,13 @@ export default function NutritionPage() {
 function NoProfile() {
   return (
     <div className="space-y-3">
-      <h1 className="text-2xl font-semibold">Nutrition</h1>
-      <p className="text-slate-500">
+      <h1 className="text-3xl font-extrabold tracking-tight">Fuel</h1>
+      <p className="text-muted">
         Set up your profile first so we can compute macro targets.
       </p>
       <Link
         href="/onboarding"
-        className="inline-block px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm"
+        className="inline-block px-5 py-3 bg-accent text-accent-foreground rounded-pill text-sm font-semibold active:scale-[0.97] transition-transform"
       >
         Go to onboarding →
       </Link>
@@ -112,18 +116,97 @@ function DailyTotalsCard({
   totals: { caloriesKcal: number; proteinG: number; carbsG: number; fatG: number };
   targets: { calories: number; protein: number; carbs: number; fat: number };
 }) {
+  const calPct = Math.min(
+    100,
+    targets.calories > 0 ? (totals.caloriesKcal / targets.calories) * 100 : 0
+  );
+  const remaining = Math.max(0, targets.calories - totals.caloriesKcal);
+
   return (
-    <section className="rounded-lg border border-slate-200 dark:border-slate-700 p-5 bg-white dark:bg-slate-900">
-      <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-4">
-        Today
-      </h2>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <MacroBar label="Calories" value={totals.caloriesKcal} target={targets.calories} unit="kcal" color="bg-blue-500" />
-        <MacroBar label="Protein" value={totals.proteinG} target={targets.protein} unit="g" color="bg-pink-500" />
-        <MacroBar label="Carbs" value={totals.carbsG} target={targets.carbs} unit="g" color="bg-amber-500" />
-        <MacroBar label="Fat" value={totals.fatG} target={targets.fat} unit="g" color="bg-emerald-500" />
+    <section className="rounded-2xl border border-line p-5 bg-surface">
+      {/* Calorie ring hero — the day's single most meaningful signal. */}
+      <div className="flex items-center gap-5">
+        <CalorieRing
+          pct={calPct}
+          consumed={totals.caloriesKcal}
+          target={targets.calories}
+        />
+        <div className="flex-1">
+          <div className="font-mono text-xs uppercase tracking-label text-faint mb-1">
+            Calories
+          </div>
+          <div className="text-2xl font-extrabold tabular-nums">
+            {Math.round(remaining).toLocaleString()}
+            <span className="text-sm text-muted font-medium"> kcal left</span>
+          </div>
+          <div className="text-xs text-muted mt-0.5 tabular-nums">
+            {Math.round(totals.caloriesKcal).toLocaleString()} of{' '}
+            {Math.round(targets.calories).toLocaleString()}
+          </div>
+        </div>
+      </div>
+
+      {/* Macro bars */}
+      <div className="mt-5 space-y-3">
+        <MacroBar label="Protein" value={totals.proteinG} target={targets.protein} unit="g" />
+        <MacroBar label="Carbs" value={totals.carbsG} target={targets.carbs} unit="g" />
+        <MacroBar label="Fat" value={totals.fatG} target={targets.fat} unit="g" />
       </div>
     </section>
+  );
+}
+
+/** Lime progress ring. Target = full circle; consumed fills clockwise. */
+function CalorieRing({
+  pct,
+  consumed,
+  target,
+}: {
+  pct: number;
+  consumed: number;
+  target: number;
+}) {
+  const SIZE = 96;
+  const STROKE = 9;
+  const radius = (SIZE - STROKE) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const visualPct = Math.min(105, pct);
+  const dashOffset = circumference * (1 - visualPct / 100);
+
+  return (
+    <div className="relative flex-shrink-0" style={{ width: SIZE, height: SIZE }}>
+      <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+        <circle
+          cx={SIZE / 2}
+          cy={SIZE / 2}
+          r={radius}
+          fill="none"
+          stroke="rgb(var(--surface-muted))"
+          strokeWidth={STROKE}
+        />
+        <circle
+          cx={SIZE / 2}
+          cy={SIZE / 2}
+          r={radius}
+          fill="none"
+          stroke="rgb(var(--accent))"
+          strokeWidth={STROKE}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={dashOffset}
+          transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
+          style={{ transition: 'stroke-dashoffset 600ms ease' }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <div className="text-base font-bold tabular-nums leading-none">
+          {Math.round(pct)}%
+        </div>
+        <div className="font-mono text-[9px] uppercase tracking-label text-faint mt-0.5">
+          {Math.round(consumed) <= target ? 'on track' : 'over'}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -132,32 +215,32 @@ function MacroBar({
   value,
   target,
   unit,
-  color,
 }: {
   label: string;
   value: number;
   target: number;
   unit: string;
-  color: string;
 }) {
   const pct = Math.min(100, target > 0 ? (value / target) * 100 : 0);
   const remaining = Math.max(0, target - value);
   return (
     <div>
-      <div className="flex items-baseline justify-between mb-1.5">
+      <div className="flex items-baseline justify-between mb-1">
         <span className="text-sm font-medium">{label}</span>
-        <span className="text-xs text-slate-400 tabular-nums">
+        <span className="font-mono text-xs text-muted tabular-nums">
           {Math.round(value)} / {Math.round(target)} {unit}
+          {remaining > 0 && (
+            <span className="text-faint"> · {Math.round(remaining)} left</span>
+          )}
         </span>
       </div>
-      <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-        <div
-          className={`h-full ${color} transition-all duration-300`}
-          style={{ width: `${pct}%` }}
+      <div className="h-2 bg-surface-muted rounded-pill overflow-hidden">
+        <motion.div
+          className="h-full bg-accent rounded-pill"
+          initial={{ width: 0 }}
+          animate={{ width: `${pct}%` }}
+          transition={{ type: 'spring', stiffness: 200, damping: 30 }}
         />
-      </div>
-      <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-        {remaining > 0 ? `${Math.round(remaining)} ${unit} left` : 'target reached'}
       </div>
     </div>
   );
@@ -234,7 +317,7 @@ function LogMealSection() {
 
   return (
     <section className="space-y-3">
-      <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+      <h2 className="text-sm font-semibold text-muted uppercase tracking-wide">
         Log a meal
       </h2>
 
@@ -250,16 +333,16 @@ function LogMealSection() {
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe what you ate. e.g., grilled chicken with rice and broccoli"
             rows={3}
-            className="w-full px-3 py-2 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
+            className="w-full px-3 py-2 rounded-md border border-line bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-accent resize-y"
           />
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-muted">
               Estimates are approximate. For precision, weigh portions.
             </p>
             <button
               onClick={onEstimate}
               disabled={loading || !description.trim()}
-              className="px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white text-sm rounded-md whitespace-nowrap"
+              className="px-4 py-2 bg-accent disabled:opacity-40 text-white text-sm rounded-md whitespace-nowrap"
             >
               {loading ? 'Estimating...' : hasKey ? 'Estimate macros' : 'Try demo'}
             </button>
@@ -294,7 +377,7 @@ function LogMealSection() {
 
       {/* Saved flash */}
       {savedFlash && (
-        <div className="text-sm text-emerald-600 dark:text-emerald-400">
+        <div className="text-sm text-accent">
           ✓ Logged
         </div>
       )}
@@ -304,14 +387,14 @@ function LogMealSection() {
 
 function DemoBanner() {
   return (
-    <div className="rounded-md border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 p-3 text-sm">
-      <div className="font-medium text-blue-700 dark:text-blue-300 mb-1">
+    <div className="rounded-md border border-accent/30 bg-accent/10 p-3 text-sm">
+      <div className="font-medium text-accent mb-1">
         Demo mode
       </div>
-      <div className="text-blue-600 dark:text-blue-400">
+      <div className="text-accent">
         No API key set — clicking "Try demo" returns a hardcoded chicken + rice meal.{' '}
-        <Link href="/settings" className="underline hover:no-underline">
-          Add your Anthropic key in Settings
+        <Link href="/profile" className="underline hover:no-underline">
+          Add your Anthropic key in Profile → Settings
         </Link>{' '}
         to estimate any meal.
       </div>
@@ -344,16 +427,16 @@ function EstimatePreview({
   const m = (n: number) => Math.round(n * servings);
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 space-y-4">
+    <div className="rounded-lg border border-line bg-surface p-4 space-y-4">
       <div>
-        <div className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide font-semibold mb-1">
+        <div className="text-xs text-muted uppercase tracking-wide font-semibold mb-1">
           AI estimate
         </div>
-        <div className="text-sm text-slate-700 dark:text-slate-300">
+        <div className="text-sm text-content">
           {estimate.foodItems.join(' · ')}
         </div>
         {estimate.notes && (
-          <div className="text-xs text-slate-500 dark:text-slate-400 italic mt-1">
+          <div className="text-xs text-muted italic mt-1">
             {estimate.notes}
           </div>
         )}
@@ -367,11 +450,11 @@ function EstimatePreview({
           { label: 'Carbs', value: m(estimate.carbsG), unit: 'g' },
           { label: 'Fat', value: m(estimate.fatG), unit: 'g' },
         ].map(({ label, value, unit }) => (
-          <div key={label} className="rounded-md bg-slate-50 dark:bg-slate-800/50 py-2">
-            <div className="text-xs text-slate-500 dark:text-slate-400">{label}</div>
+          <div key={label} className="rounded-md bg-surface-muted py-2">
+            <div className="text-xs text-muted">{label}</div>
             <div className="text-lg font-semibold tabular-nums">
               {value}
-              <span className="text-xs text-slate-400 font-normal">{unit}</span>
+              <span className="text-xs text-faint font-normal">{unit}</span>
             </div>
           </div>
         ))}
@@ -379,7 +462,7 @@ function EstimatePreview({
 
       {/* Description override */}
       <div>
-        <label className="text-xs text-slate-500 dark:text-slate-400 block mb-1">
+        <label className="text-xs text-muted block mb-1">
           Description (used for log entry)
         </label>
         <input
@@ -387,20 +470,20 @@ function EstimatePreview({
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder={estimate.foodItems.join(', ')}
-          className="w-full px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full px-3 py-1.5 rounded-md border border-line bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-accent"
         />
       </div>
 
       {/* Category + servings */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs text-slate-500 dark:text-slate-400 block mb-1">
+          <label className="text-xs text-muted block mb-1">
             Meal
           </label>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as MealCategory)}
-            className="w-full px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-1.5 rounded-md border border-line bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-accent"
           >
             <option value="breakfast">Breakfast</option>
             <option value="lunch">Lunch</option>
@@ -409,7 +492,7 @@ function EstimatePreview({
           </select>
         </div>
         <div>
-          <label className="text-xs text-slate-500 dark:text-slate-400 block mb-1">
+          <label className="text-xs text-muted block mb-1">
             Servings
           </label>
           <input
@@ -419,7 +502,7 @@ function EstimatePreview({
             step={0.25}
             value={servings}
             onChange={(e) => setServings(Math.max(0.25, parseFloat(e.target.value) || 1))}
-            className="w-full px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-1.5 rounded-md border border-line bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
       </div>
@@ -427,13 +510,13 @@ function EstimatePreview({
       <div className="flex items-center justify-end gap-2 pt-1">
         <button
           onClick={onCancel}
-          className="px-4 py-2 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+          className="px-4 py-2 text-sm text-muted hover:text-content"
         >
           Cancel
         </button>
         <button
           onClick={onSave}
-          className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-md font-medium"
+          className="px-4 py-2 bg-accent text-accent-foreground text-sm rounded-md font-medium"
         >
           Log meal
         </button>
@@ -449,10 +532,10 @@ function TodaysMealsList({ meals }: { meals: import('@/types').MealEntry[] }) {
   if (meals.length === 0) {
     return (
       <section>
-        <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-3">
+        <h2 className="text-sm font-semibold text-muted uppercase tracking-wide mb-3">
           Today's log
         </h2>
-        <div className="text-sm text-slate-500 dark:text-slate-400 italic">
+        <div className="text-sm text-muted italic">
           Nothing logged yet.
         </div>
       </section>
@@ -477,26 +560,26 @@ function TodaysMealsList({ meals }: { meals: import('@/types').MealEntry[] }) {
 
   return (
     <section>
-      <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-3">
+      <h2 className="text-sm font-semibold text-muted uppercase tracking-wide mb-3">
         Today's log ({meals.length})
       </h2>
       <div className="space-y-1.5">
         {sorted.map((meal) => (
           <div
             key={meal.id}
-            className="flex items-center justify-between rounded-md border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm bg-white dark:bg-slate-900"
+            className="flex items-center justify-between rounded-md border border-line px-3 py-2 text-sm bg-surface"
           >
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs text-slate-500 dark:text-slate-400 uppercase">
+                <span className="text-xs text-muted uppercase">
                   {meal.category}
                 </span>
                 <span className="truncate">{meal.description}</span>
                 {meal.servings !== 1 && (
-                  <span className="text-xs text-slate-400">×{meal.servings}</span>
+                  <span className="text-xs text-faint">×{meal.servings}</span>
                 )}
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+              <div className="text-xs text-muted mt-0.5 tabular-nums">
                 {Math.round(meal.caloriesKcal)} kcal ·{' '}
                 {Math.round(meal.proteinG)}p ·{' '}
                 {Math.round(meal.carbsG)}c ·{' '}
@@ -505,7 +588,7 @@ function TodaysMealsList({ meals }: { meals: import('@/types').MealEntry[] }) {
             </div>
             <button
               onClick={() => onDelete(meal.id)}
-              className="text-xs text-slate-400 hover:text-rose-500 ml-3"
+              className="text-xs text-faint hover:text-rose-500 ml-3"
               aria-label={`Delete ${meal.description}`}
             >
               Remove

@@ -1,8 +1,10 @@
 import { db } from './db';
+import { SETS_PER_LOGGED_EXERCISE } from '@/lib/coverage';
 import type {
   WorkoutSession,
   LoggedExercise,
   MuscleRegion,
+  TrainingLogEntry,
 } from '@/types';
 
 /**
@@ -155,16 +157,56 @@ export async function endSession(sessionId: string): Promise<void> {
  */
 export async function logExercise(
   sessionId: string,
-  exerciseId: string
+  exerciseId: string,
+  entry: { sets?: number; reps?: number } = {}
 ): Promise<LoggedExercise> {
   const log: LoggedExercise = {
     id: makeId('log'),
     sessionId,
     exerciseId,
     loggedAt: Date.now(),
+    sets: entry.sets ?? SETS_PER_LOGGED_EXERCISE,
+    reps: entry.reps,
   };
   await db.loggedExercises.add(log);
   return log;
+}
+
+/**
+ * Adjust a logged exercise's set count and/or reps (the workout-page
+ * steppers). Values clamp to >= 1 so the UI can't write a zero/negative
+ * count. Pure storage — the live coverage/volume views refresh
+ * automatically via Dexie liveQuery once the row changes.
+ */
+export async function updateLoggedExercise(
+  logId: string,
+  changes: { sets?: number; reps?: number }
+): Promise<void> {
+  const patch: Partial<LoggedExercise> = {};
+  if (changes.sets !== undefined) patch.sets = Math.max(1, Math.round(changes.sets));
+  if (changes.reps !== undefined) patch.reps = Math.max(1, Math.round(changes.reps));
+  if (Object.keys(patch).length === 0) return;
+  await db.loggedExercises.update(logId, patch);
+}
+
+/**
+ * The most recent logged instance of an exercise (across all sessions),
+ * used to pre-fill the set/rep steppers with "same as last time" so a
+ * repeat log is one tap. Returns null if it's never been logged, or if
+ * the latest log predates set tracking (no `sets`) — the caller then
+ * falls back to the suggested scheme. `exerciseId` is an indexed column.
+ */
+export async function getLastEntryForExercise(
+  exerciseId: string
+): Promise<{ sets: number; reps?: number } | null> {
+  const logs = await db.loggedExercises
+    .where('exerciseId')
+    .equals(exerciseId)
+    .toArray();
+  if (logs.length === 0) return null;
+  const latest = logs.reduce((a, b) => (b.loggedAt > a.loggedAt ? b : a));
+  if (typeof latest.sets !== 'number') return null;
+  return { sets: latest.sets, reps: latest.reps };
 }
 
 /** Remove a single logged exercise. Used when the user mistypes. */
@@ -247,4 +289,33 @@ export async function deleteSession(sessionId: string): Promise<void> {
 export async function getRecentSessions(limit = 30): Promise<WorkoutSession[]> {
   const all = await db.sessions.toArray();
   return all.sort((a, b) => b.startedAt - a.startedAt).slice(0, limit);
+}
+
+/**
+ * Flattened training log for the past `days` days: every logged
+ * exercise paired with the LOCAL DATE of the session it belongs to.
+ * Feeds pure-logic trend bucketing (see `src/lib/trends.ts`).
+ *
+ * Logs inherit their session's date (same rationale as getWeekLogs:
+ * a log timestamped past midnight still belongs to its session's day).
+ * In-progress sessions are included so the current week reflects work
+ * logged today.
+ */
+export async function getTrainingLog(days: number): Promise<TrainingLogEntry[]> {
+  const since = dateNDaysAgo(days - 1); // window INCLUDING today
+  const sessions = await db.sessions
+    .where('date')
+    .aboveOrEqual(since)
+    .toArray();
+  if (sessions.length === 0) return [];
+  const dateBySession = new Map(sessions.map((s) => [s.id, s.date]));
+  const logs = await db.loggedExercises
+    .where('sessionId')
+    .anyOf(sessions.map((s) => s.id))
+    .toArray();
+  return logs.map((l) => ({
+    date: dateBySession.get(l.sessionId)!,
+    exerciseId: l.exerciseId,
+    sets: l.sets,
+  }));
 }

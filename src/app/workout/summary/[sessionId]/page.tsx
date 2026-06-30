@@ -52,19 +52,19 @@ export default function WorkoutSummaryPage({ params }: SummaryProps) {
   }, [sessionId]);
 
   if (data === undefined) {
-    return <div className="text-slate-500">Loading...</div>;
+    return <div className="text-muted">Loading...</div>;
   }
 
   if (!data.session) {
     return (
       <div className="space-y-3">
         <h1 className="text-2xl font-semibold">Session not found</h1>
-        <p className="text-slate-500">
+        <p className="text-muted">
           This workout doesn&apos;t exist or has been deleted.
         </p>
         <Link
           href="/"
-          className="inline-block px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm"
+          className="inline-block px-4 py-2 bg-accent text-accent-foreground rounded-md text-sm"
         >
           Back to dashboard
         </Link>
@@ -136,22 +136,22 @@ function SummaryContent({
   return (
     <div className="space-y-6">
       {/* Hero — celebration framing */}
-      <header className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 p-5">
-        <div className="text-xs uppercase tracking-wide text-emerald-700 dark:text-emerald-400 font-semibold mb-1">
+      <header className="rounded-xl border border-accent/30 bg-accent/10 p-5">
+        <div className="text-xs uppercase tracking-wide text-accent dark:text-accent font-semibold mb-1">
           Session complete ✓
         </div>
         <h1 className="text-2xl font-semibold">
           {formatDate(session.date)}
         </h1>
-        <div className="flex items-center gap-3 flex-wrap mt-2 text-sm text-slate-700 dark:text-slate-300">
+        <div className="flex items-center gap-3 flex-wrap mt-2 text-sm text-content">
           <span>{formatDuration(session)}</span>
-          <span className="text-slate-400">·</span>
+          <span className="text-faint">·</span>
           <span>
             {logs.length} {logs.length === 1 ? 'exercise' : 'exercises'}
           </span>
           {session.targetRegions.length > 0 && (
             <>
-              <span className="text-slate-400">·</span>
+              <span className="text-faint">·</span>
               <span>{session.targetRegions.map((r) => REGION_LABEL[r]).join(', ')}</span>
             </>
           )}
@@ -160,8 +160,8 @@ function SummaryContent({
 
       {/* Top muscles trained */}
       {topCovered.length > 0 && (
-        <section className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-          <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-3">
+        <section className="rounded-xl border border-line bg-surface p-4">
+          <h2 className="text-xs uppercase tracking-wide text-muted font-semibold mb-3">
             What you trained most
           </h2>
           <div className="space-y-2">
@@ -169,7 +169,7 @@ function SummaryContent({
               <TopMuscleRow key={c.muscle} muscle={c.muscle} score={c.coverageScore} threshold={c.threshold} />
             ))}
           </div>
-          <div className="text-xs text-slate-400 dark:text-slate-500 mt-3">
+          <div className="text-xs text-faint mt-3">
             {totalCovered} of {coverage.length} target muscles fully covered
           </div>
         </section>
@@ -178,7 +178,7 @@ function SummaryContent({
       {/* Body map snapshot */}
       {session.targetRegions.length > 0 && (
         <section>
-          <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-3">
+          <h2 className="text-xs uppercase tracking-wide text-muted font-semibold mb-3">
             Coverage snapshot
           </h2>
           <CoverageView
@@ -191,12 +191,12 @@ function SummaryContent({
       )}
 
       {/* Exercise list */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
-        <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-3">
+      <section className="rounded-xl border border-line bg-surface p-4">
+        <h2 className="text-xs uppercase tracking-wide text-muted font-semibold mb-3">
           Exercises performed ({orderedLogs.length})
         </h2>
         {orderedLogs.length === 0 ? (
-          <div className="text-sm text-slate-500 italic">
+          <div className="text-sm text-muted italic">
             No exercises logged.
           </div>
         ) : (
@@ -208,17 +208,18 @@ function SummaryContent({
                   key={log.id}
                   className="flex items-baseline gap-3 text-sm"
                 >
-                  <span className="text-xs text-slate-400 tabular-nums w-5 flex-shrink-0">
+                  <span className="text-xs text-faint tabular-nums w-5 flex-shrink-0">
                     {idx + 1}.
                   </span>
                   <span className="flex-1">
                     {exercise?.name ?? (
-                      <em className="text-slate-400">Unknown exercise</em>
+                      <em className="text-faint">Unknown exercise</em>
                     )}
                   </span>
                   {exercise && (
-                    <span className="text-xs text-slate-400 capitalize flex-shrink-0">
-                      {exercise.type}
+                    <span className="text-xs text-faint tabular-nums flex-shrink-0">
+                      {log.sets ?? 3}
+                      {log.reps ? ` × ${log.reps}` : ' sets'}
                     </span>
                   )}
                 </li>
@@ -231,14 +232,14 @@ function SummaryContent({
       {/* Actions */}
       <div className="flex items-center justify-between flex-wrap gap-3 pt-2">
         <Link
-          href="/history"
-          className="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+          href="/"
+          className="text-sm text-muted hover:text-content"
         >
-          ← View history
+          ← Back to Train
         </Link>
         <Link
           href="/"
-          className="px-5 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-md font-medium"
+          className="px-5 py-2 bg-accent text-accent-foreground text-sm rounded-md font-medium"
         >
           Done
         </Link>
@@ -263,19 +264,19 @@ function TopMuscleRow({
   const pct = Math.min(100, (score / threshold) * 100);
   const covered = score >= threshold;
   const barColor = covered
-    ? '#10b981'
+    ? '#d1f43c'
     : pct >= 50
-    ? '#ec4899'
+    ? '#bfe83a'
     : pct >= 25
-    ? '#8b5cf6'
-    : '#3b82f6';
+    ? '#8ba83a'
+    : '#5c6b32';
 
   return (
     <div className="flex items-center gap-3 text-sm">
       <span className="w-32 sm:w-40 truncate font-medium">
         {MUSCLE_LABEL[muscle]}
       </span>
-      <div className="flex-1 h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+      <div className="flex-1 h-2.5 bg-surface-muted rounded-full overflow-hidden">
         <div
           className="h-full transition-all duration-300"
           style={{ width: `${pct}%`, background: barColor }}
@@ -283,7 +284,7 @@ function TopMuscleRow({
       </div>
       <span className="text-sm tabular-nums font-semibold">
         {score.toFixed(1)}
-        <span className="text-xs text-slate-400 font-normal">
+        <span className="text-xs text-faint font-normal">
           /{threshold.toFixed(1)}
         </span>
       </span>

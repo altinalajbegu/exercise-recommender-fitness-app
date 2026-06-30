@@ -82,6 +82,20 @@ const LATE_ADVANCED_COMPOUND_PENALTY = 8.0;
 // across regions the user didn't ask to train. Penalty is applied
 // proportional to the mismatch (more out-of-region = bigger penalty).
 const WRONG_REGION_COMPOUND_PENALTY = 6.0;
+// COLLATERAL penalty: every PRIMARY/SECONDARY mover an exercise recruits
+// OUTSIDE the target regions is wasted, fatiguing stimulus. Applies to all
+// exercise types (not just compounds) and is graded by activation weight,
+// so a shotgun lift like the upright row on a push day (drags in upper traps
+// + biceps) ranks below a surgical lateral raise. Per user feedback:
+// "too many incidentally hit muscles that aren't targeted, not enough upside
+// for what you ARE targeting." Sized to bite without nuking a lift that also
+// genuinely fills a target gap.
+const COLLATERAL_OFF_TARGET_PENALTY = 0.5;
+// Absolute reference for a "100% match" raw score. The displayed 0-100 score
+// is normalized against max(top score this run, this reference) — so when the
+// whole field is weak, even the best option doesn't falsely read as 100. A
+// clearly strong single pick scores ~8 raw; calibrated against that.
+const ABSOLUTE_FULL_MATCH_SCORE = 8.0;
 
 // === Match-badge thresholds (applied to normalized 0-100 score) ===
 export type MatchTier = 'strong' | 'good' | 'decent';
@@ -283,12 +297,26 @@ function scoreExercise(
         targetRegionSet.has(MUSCLE_REGION[a.muscle])
       ).length;
       const inTargetShare = inTargetCount / primaries.length;
-      if (inTargetShare < 0.5) {
+      // `<= 0.5` so an exercise split evenly between target and off-target
+      // primaries is still penalized — e.g. upright row (side delts in-target,
+      // upper traps out) sat at exactly 0.5 and used to escape entirely.
+      if (inTargetShare <= 0.5) {
         // Penalty scales with the mismatch — totally out-of-region
         // (0% match) gets full penalty; 33% match gets 2/3 of it.
         const penalty = WRONG_REGION_COMPOUND_PENALTY * (1 - inTargetShare);
         score -= penalty;
       }
+    }
+  }
+
+  // 7. COLLATERAL OFF-TARGET penalty — graded fatigue cost for every
+  // primary/secondary mover outside the target regions. This is what stops
+  // a multi-muscle lift that drags in untargeted regions from outranking a
+  // surgical isolation that fills the same gap.
+  for (const activation of exercise.activations) {
+    if (activation.level === 'tertiary') continue;
+    if (!targetRegionSet.has(MUSCLE_REGION[activation.muscle])) {
+      score -= ACTIVATION_WEIGHT[activation.level] * COLLATERAL_OFF_TARGET_PENALTY;
     }
   }
 
@@ -509,14 +537,15 @@ export function recommend(
   // with related exercises stashed as variants/alternatives.
   const deduped = dedupeVariants(allScored, limit);
 
-  // Normalize scores for display. Use the top RAW score in the full
-  // ranked list as the denominator so "match score" is interpretable
-  // as "how close is this to the best option we found." This keeps
-  // ordering identical to raw score ordering.
+  // Normalize scores for display. Denominator = max(top raw score, an
+  // ABSOLUTE reference). When there's a genuinely strong option, scores read
+  // relative to it (best ≈ 100). When the whole field is weak, the absolute
+  // reference takes over so the best-of-a-bad-bunch doesn't falsely show 100.
   const maxRawScore = allScored.length > 0 ? allScored[0].score : 1;
+  const denom = Math.max(maxRawScore, ABSOLUTE_FULL_MATCH_SCORE);
 
   return deduped.map((s) => {
-    const matchScore = Math.round((s.score / maxRawScore) * 100);
+    const matchScore = Math.min(100, Math.round((s.score / denom) * 100));
     return {
       exercise: s.exercise,
       score: s.score,
@@ -605,14 +634,18 @@ export function recommendForMuscle(
 
   const deduped = dedupeVariants(ranked, limit);
   const maxRawScore = ranked.length > 0 ? ranked[0].score : 1;
+  const denom = Math.max(maxRawScore, ABSOLUTE_FULL_MATCH_SCORE);
 
-  return deduped.map((s) => ({
-    exercise: s.exercise,
-    score: s.score,
-    matchScore: Math.round((s.score / maxRawScore) * 100),
-    matchTier: tierFor(Math.round((s.score / maxRawScore) * 100)),
-    reasons: s.reasons,
-    fillsMuscles: s.fillsMuscles,
-    variantIds: s.variantIds,
-  }));
+  return deduped.map((s) => {
+    const matchScore = Math.min(100, Math.round((s.score / denom) * 100));
+    return {
+      exercise: s.exercise,
+      score: s.score,
+      matchScore,
+      matchTier: tierFor(matchScore),
+      reasons: s.reasons,
+      fillsMuscles: s.fillsMuscles,
+      variantIds: s.variantIds,
+    };
+  });
 }

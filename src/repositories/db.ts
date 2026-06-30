@@ -96,6 +96,32 @@ export class FitDatabase extends Dexie {
           }
         });
       });
+
+    // === v3: per-exercise set tracking ===
+    // We started recording real `sets` (and `reps`) on each logged
+    // exercise. Logs created before this used an implicit 3 sets each
+    // (the old SETS_PER_LOGGED_EXERCISE assumption baked into the
+    // volume math). Backfill `sets: 3` so historical weekly-volume
+    // numbers stay identical to what users already saw. `reps` is left
+    // absent — we never recorded it, so there's nothing honest to fill;
+    // the UI falls back to the suggested scheme for display.
+    //
+    // No index changes (sets/reps aren't queried by), so the stores
+    // string is unchanged — this block exists purely for the upgrade.
+    this.version(3)
+      .stores({
+        sessions: 'id, date',
+        loggedExercises: 'id, sessionId, exerciseId, loggedAt',
+        splits: 'id, isActive',
+        profile: 'id',
+        foods: 'id, name, createdAt',
+        meals: 'id, date, category, loggedAt',
+      })
+      .upgrade(async (tx) => {
+        await tx.table('loggedExercises').toCollection().modify((l: any) => {
+          if (typeof l.sets !== 'number') l.sets = 3;
+        });
+      });
   }
 }
 

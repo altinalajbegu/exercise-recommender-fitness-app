@@ -161,7 +161,7 @@ export default function OnboardingPage() {
     <div className="max-w-xl mx-auto space-y-6">
       <header>
         <h1 className="text-2xl font-semibold mb-1">Set up your profile</h1>
-        <p className="text-slate-500 text-sm">
+        <p className="text-muted text-sm">
           We'll calculate your daily calorie target and macro splits. You can change any of this later.
         </p>
       </header>
@@ -171,7 +171,7 @@ export default function OnboardingPage() {
         <button
           type="button"
           onClick={flipUnits}
-          className="text-xs px-3 py-1 rounded-full border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+          className="text-xs px-3 py-1 rounded-full border border-line text-content hover:bg-surface-muted"
         >
           {units === 'imperial' ? 'Switch to metric' : 'Switch to imperial'}
         </button>
@@ -198,7 +198,7 @@ export default function OnboardingPage() {
             min={13}
             max={100}
           />
-          <span className="text-sm text-slate-500 ml-2">years</span>
+          <span className="text-sm text-muted ml-2">years</span>
         </FieldRow>
         <FieldRow label="Height">
           <input
@@ -207,7 +207,7 @@ export default function OnboardingPage() {
             onChange={(e) => setHeightDisplay(e.target.value)}
             className={inputCls + ' w-24'}
           />
-          <span className="text-sm text-slate-500 ml-2">{units === 'imperial' ? 'in' : 'cm'}</span>
+          <span className="text-sm text-muted ml-2">{units === 'imperial' ? 'in' : 'cm'}</span>
         </FieldRow>
         <FieldRow label="Weight">
           <input
@@ -216,13 +216,13 @@ export default function OnboardingPage() {
             onChange={(e) => setWeightDisplay(e.target.value)}
             className={inputCls + ' w-24'}
           />
-          <span className="text-sm text-slate-500 ml-2">{units === 'imperial' ? 'lb' : 'kg'}</span>
+          <span className="text-sm text-muted ml-2">{units === 'imperial' ? 'lb' : 'kg'}</span>
         </FieldRow>
       </Section>
 
       {/* Activity */}
       <Section title="Activity level">
-        <p className="text-xs text-slate-500 mb-3">
+        <p className="text-xs text-muted mb-3">
           Outside of formal exercise. We add training calories on top of your TDEE through the recommender.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -234,12 +234,12 @@ export default function OnboardingPage() {
               className={
                 'text-left px-3 py-2 rounded-md border text-sm transition-colors ' +
                 (activity === level
-                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30'
-                  : 'border-slate-200 dark:border-slate-700 hover:border-slate-300')
+                  ? 'border-accent bg-accent/10'
+                  : 'border-line hover:border-line')
               }
             >
               <div className="font-medium">{ACTIVITY_DESCRIPTIONS[level].label}</div>
-              <div className="text-xs text-slate-500">{ACTIVITY_DESCRIPTIONS[level].hint}</div>
+              <div className="text-xs text-muted">{ACTIVITY_DESCRIPTIONS[level].hint}</div>
             </button>
           ))}
         </div>
@@ -256,12 +256,12 @@ export default function OnboardingPage() {
               className={
                 'text-left px-3 py-2 rounded-md border text-sm transition-colors ' +
                 (goal === g
-                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30'
-                  : 'border-slate-200 dark:border-slate-700 hover:border-slate-300')
+                  ? 'border-accent bg-accent/10'
+                  : 'border-line hover:border-line')
               }
             >
               <div className="font-medium">{GOAL_DESCRIPTIONS[g].label}</div>
-              <div className="text-xs text-slate-500">{GOAL_DESCRIPTIONS[g].hint}</div>
+              <div className="text-xs text-muted">{GOAL_DESCRIPTIONS[g].hint}</div>
             </button>
           ))}
         </div>
@@ -272,12 +272,12 @@ export default function OnboardingPage() {
         <button
           type="button"
           onClick={() => setShowAdvanced((s) => !s)}
-          className="text-sm text-blue-500 hover:text-blue-600 mb-2"
+          className="text-sm text-accent hover:underline mb-2"
         >
           {showAdvanced ? '− Hide' : '+ Customize'} macros & calorie adjustment
         </button>
         {showAdvanced && (
-          <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-700">
+          <div className="space-y-3 pt-2 border-t border-line">
             <FieldRow label="Calorie adjustment">
               <input
                 type="number"
@@ -286,8 +286,8 @@ export default function OnboardingPage() {
                 className={inputCls + ' w-24'}
                 step={50}
               />
-              <span className="text-sm text-slate-500 ml-2">kcal/day</span>
-              <p className="text-xs text-slate-500 mt-1 w-full">
+              <span className="text-sm text-muted ml-2">kcal/day</span>
+              <p className="text-xs text-muted mt-1 w-full">
                 Default for {goal}: {DEFAULT_CALORIE_ADJUSTMENT[goal]}.
                 Negative = deficit (cut), positive = surplus (bulk).
               </p>
@@ -302,8 +302,8 @@ export default function OnboardingPage() {
                 min={0.8}
                 max={3.0}
               />
-              <span className="text-sm text-slate-500 ml-2">g/kg bodyweight</span>
-              <p className="text-xs text-slate-500 mt-1 w-full">
+              <span className="text-sm text-muted ml-2">g/kg bodyweight</span>
+              <p className="text-xs text-muted mt-1 w-full">
                 ~1.6 g/kg is the ceiling for muscle protein synthesis (Morton 2018). 2.0 is a safe overshoot.
               </p>
             </FieldRow>
@@ -317,8 +317,8 @@ export default function OnboardingPage() {
                 min={0.4}
                 max={2.0}
               />
-              <span className="text-sm text-slate-500 ml-2">g/kg bodyweight</span>
-              <p className="text-xs text-slate-500 mt-1 w-full">
+              <span className="text-sm text-muted ml-2">g/kg bodyweight</span>
+              <p className="text-xs text-muted mt-1 w-full">
                 0.8 g/kg is a reasonable minimum for hormonal health.
               </p>
             </FieldRow>
@@ -330,8 +330,8 @@ export default function OnboardingPage() {
                 className={inputCls + ' w-24'}
                 placeholder="optional"
               />
-              <span className="text-sm text-slate-500 ml-2">%</span>
-              <p className="text-xs text-slate-500 mt-1 w-full">
+              <span className="text-sm text-muted ml-2">%</span>
+              <p className="text-xs text-muted mt-1 w-full">
                 Optional. If provided, future versions will use lean mass for protein targets.
               </p>
             </FieldRow>
@@ -341,7 +341,7 @@ export default function OnboardingPage() {
 
       {/* Live preview of computed targets */}
       {targets && (
-        <div className="rounded-lg border-2 border-blue-500 bg-blue-50/50 dark:bg-blue-950/20 p-5">
+        <div className="rounded-lg border-2 border-accent bg-accent/10 p-5">
           <h3 className="font-medium mb-3">Your daily targets</h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <Stat label="Calories" value={targets.calorieTargetKcal.toString()} unit="kcal" />
@@ -349,7 +349,7 @@ export default function OnboardingPage() {
             <Stat label="Carbs" value={targets.carbsG.toString()} unit="g" />
             <Stat label="Fat" value={targets.fatG.toString()} unit="g" />
           </div>
-          <p className="text-xs text-slate-500 mt-3">
+          <p className="text-xs text-muted mt-3">
             BMR {targets.bmrKcal} kcal · TDEE {targets.tdeeKcal} kcal · Adjustment {calorieAdjustment >= 0 ? '+' : ''}{calorieAdjustment} kcal
           </p>
         </div>
@@ -358,7 +358,7 @@ export default function OnboardingPage() {
       <button
         onClick={onSubmit}
         disabled={!profileDraft}
-        className="w-full px-5 py-3 bg-blue-500 hover:bg-blue-600 disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white rounded-md font-medium transition-colors"
+        className="w-full px-5 py-3 bg-accent disabled:opacity-40 text-white rounded-md font-medium transition-colors"
       >
         Save and continue →
       </button>
@@ -370,12 +370,12 @@ export default function OnboardingPage() {
 // SMALL HELPERS
 // ============================================================
 const inputCls =
-  'px-3 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
+  'px-3 py-1.5 rounded-md border border-line bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-accent';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-3">
+      <h2 className="text-sm font-semibold text-muted uppercase tracking-wide mb-3">
         {title}
       </h2>
       <div className="space-y-3">{children}</div>
@@ -400,7 +400,7 @@ function SegmentedControl<T extends string>({
   options: Array<{ value: T; label: string }>;
 }) {
   return (
-    <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden">
+    <div className="inline-flex rounded-md border border-line overflow-hidden">
       {options.map((opt) => (
         <button
           key={opt.value}
@@ -409,8 +409,8 @@ function SegmentedControl<T extends string>({
           className={
             'px-3 py-1.5 text-sm transition-colors ' +
             (value === opt.value
-              ? 'bg-blue-500 text-white'
-              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800')
+              ? 'bg-accent text-accent-foreground'
+              : 'bg-surface text-content hover:bg-surface-muted')
           }
         >
           {opt.label}
@@ -423,10 +423,10 @@ function SegmentedControl<T extends string>({
 function Stat({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
     <div>
-      <div className="text-xs text-slate-500 mb-0.5">{label}</div>
+      <div className="text-xs text-muted mb-0.5">{label}</div>
       <div className="font-semibold text-lg tabular-nums">
         {value}
-        <span className="text-xs text-slate-500 ml-1 font-normal">{unit}</span>
+        <span className="text-xs text-muted ml-1 font-normal">{unit}</span>
       </div>
     </div>
   );
