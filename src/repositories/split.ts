@@ -73,8 +73,22 @@ export async function readActiveSplit(): Promise<WeeklySplit | null> {
  */
 export async function ensureActiveSplit(): Promise<WeeklySplit> {
   const all = await db.splits.toArray();
-  const active = all.find((s) => s.isActive);
-  if (active) return active;
+  const actives = all.filter((s) => s.isActive);
+
+  // Defensive: if somehow two splits are both marked active (stale
+  // data from before the multi-split transaction was added), keep
+  // the most recently created one and deactivate the others.
+  if (actives.length > 1) {
+    actives.sort((a, b) => b.createdAt - a.createdAt);
+    const keep = actives[0];
+    await db.transaction('rw', db.splits, async () => {
+      for (const s of actives.slice(1)) {
+        await db.splits.update(s.id, { isActive: false });
+      }
+    });
+    return keep;
+  }
+  if (actives.length === 1) return actives[0];
 
   if (all.length === 0) {
     const seeded = defaultSplit();
@@ -140,4 +154,112 @@ export async function getAllSplits(): Promise<WeeklySplit[]> {
 export async function resetSplitToDefault(splitId: string): Promise<void> {
   const fresh = defaultSplit();
   await db.splits.update(splitId, { days: fresh.days });
+}
+
+/**
+ * Activate a split (and deactivate the others). Atomic via Dexie
+ * transaction — at most one split can have isActive=true at any
+ * given time. The recommender and dashboard use readActiveSplit()
+ * which trusts this invariant.
+ */
+export async function setActiveSplit(splitId: string): Promise<void> {
+  await db.transaction('rw', db.splits, async () => {
+    // Deactivate everything that's currently active. Using toArray
+    // then filter (not Dexie's where().equals on isActive) to match
+    // the existing access pattern — booleans aren't reliably
+    // indexable in Dexie.
+    const all = await db.splits.toArray();
+    for (const s of all) {
+      if (s.isActive) {
+        await db.splits.update(s.id, { isActive: false });
+      }
+    }
+    // Activate the chosen one
+    await db.splits.update(splitId, { isActive: true });
+  });
+}
+
+/**
+ * Blank week — every day is rest, no regions selected, no labels.
+ * Used for "create a new split from scratch." First-time users get
+ * the PPL default instead (via defaultSplit) so they have something
+ * to play with immediately.
+ */
+function blankDays(): SplitDay[] {
+  return [
+    { day: 0, targetRegions: [], label: '' },
+    { day: 1, targetRegions: [], label: '' },
+    { day: 2, targetRegions: [], label: '' },
+    { day: 3, targetRegions: [], label: '' },
+    { day: 4, targetRegions: [], label: '' },
+    { day: 5, targetRegions: [], label: '' },
+    { day: 6, targetRegions: [], label: '' },
+  ];
+}
+
+/**
+ * Create a new split. Behaviors:
+ *   - With cloneFromId  → deep-copy days from that split
+ *   - Without cloneFromId → blank week (every day is rest)
+ *
+ * Previously this defaulted to the PPL template even with no clone
+ * source, which made new splits feel like duplicates of the
+ * pre-existing one. Blank is the right empty state — user explicitly
+ * fills it.
+ *
+ * The new split is NOT automatically activated.
+ */
+export async function createSplit(
+  name: string,
+  cloneFromId?: string
+): Promise<WeeklySplit> {
+  let days: SplitDay[];
+  if (cloneFromId) {
+    const source = await db.splits.get(cloneFromId);
+    if (source) {
+      // Deep clone the days so edits don't leak back
+      days = source.days.map((d) => ({
+        ...d,
+        targetRegions: [...d.targetRegions],
+      }));
+    } else {
+      days = blankDays();
+    }
+  } else {
+    days = blankDays();
+  }
+  const split: WeeklySplit = {
+    id: crypto.randomUUID(),
+    name: name.trim() || 'New Split',
+    days,
+    isActive: false,
+    createdAt: Date.now(),
+  };
+  await db.splits.put(split);
+  return split;
+}
+
+/**
+ * Delete a split. If the deleted split was active, automatically
+ * activate the most recently created remaining split (or recreate
+ * the default if none exist — every user always has at least one
+ * split available).
+ */
+export async function deleteSplit(splitId: string): Promise<void> {
+  await db.transaction('rw', db.splits, async () => {
+    const target = await db.splits.get(splitId);
+    if (!target) return;
+    const wasActive = target.isActive;
+    await db.splits.delete(splitId);
+    if (wasActive) {
+      // Pick another split to activate
+      const remaining = await db.splits.orderBy('createdAt').reverse().toArray();
+      if (remaining.length > 0) {
+        await db.splits.update(remaining[0].id, { isActive: true });
+      } else {
+        // No splits left — seed a fresh default
+        await db.splits.add(defaultSplit());
+      }
+    }
+  });
 }

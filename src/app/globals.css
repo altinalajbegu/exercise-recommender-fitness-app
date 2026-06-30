@@ -2,25 +2,52 @@
 @tailwind components;
 @tailwind utilities;
 
-/* CSS variables for theming — both modes share semantic tokens.
-   Use these in components instead of hardcoding tailwind colors
-   so dark mode flips cleanly. */
+/* ============================================================
+   DESIGN TOKENS — dark-first "athletic" system (mobile redesign)
+   ------------------------------------------------------------
+   Single accent (lime), near-black layered surfaces, muted text.
+   Components reference these semantic vars (bg/surface/text/border/
+   accent) so we never hardcode a palette. Light mode is deferred in
+   this redesign; the `.light` block is a minimal fallback only.
+   ============================================================ */
 :root {
-  --bg: 250 250 252;          /* near-white */
-  --surface: 255 255 255;
-  --surface-muted: 244 244 246;
-  --text: 15 23 42;           /* slate-900 */
-  --text-muted: 100 116 139;  /* slate-500 */
-  --border: 226 232 240;      /* slate-200 */
+  /* Dark is the default world now. */
+  --bg: 8 9 11;               /* near-black base */
+  --surface: 20 22 26;        /* elevated card */
+  --surface-muted: 28 31 36;  /* secondary fill / input */
+  --text: 244 245 246;        /* near-white */
+  --text-muted: 138 142 150;  /* gray-450 */
+  --text-faint: 92 96 104;    /* micro-labels, captions */
+  --border: 38 41 47;         /* hairline */
+  --border-strong: 58 62 70;  /* focused / active hairline */
+
+  /* Brand accent — vivid lime/chartreuse. Black text rides on top. */
+  --accent: 209 244 60;       /* #d1f43c */
+  --accent-foreground: 8 9 11;
+
+  /* Typography — UI/body uses the native system stack (SF Pro on Apple
+     devices), the most Apple-HIG-authentic choice. --font-display and
+     --font-mono are injected by next/font on <html>. */
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI',
+    Roboto, Helvetica, Arial, sans-serif;
+
+  color-scheme: dark;
 }
 
-.dark {
-  --bg: 7 11 19;              /* deep slate */
-  --surface: 17 24 39;        /* slate-900 */
-  --surface-muted: 30 41 59;  /* slate-800 */
-  --text: 241 245 249;        /* slate-100 */
-  --text-muted: 148 163 184;  /* slate-400 */
-  --border: 51 65 85;         /* slate-700 */
+/* Optional light fallback (not the redesign target — kept minimal so
+   nothing breaks if `.light` is ever applied). */
+.light {
+  --bg: 250 250 252;
+  --surface: 255 255 255;
+  --surface-muted: 244 244 246;
+  --text: 15 23 42;
+  --text-muted: 100 116 139;
+  --text-faint: 148 163 184;
+  --border: 226 232 240;
+  --border-strong: 203 213 225;
+  --accent: 132 168 20;       /* darkened lime so it reads on white */
+  --accent-foreground: 255 255 255;
+  color-scheme: light;
 }
 
 html, body {
@@ -28,19 +55,26 @@ html, body {
   color: rgb(var(--text));
 }
 
-/* Anti-flicker for IndexedDB-loaded UI: hide content until React hydrates */
 @layer base {
   body {
     @apply antialiased;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   }
 }
 
-/* Hide scrollbar but keep scroll functionality. Used for horizontally
-   scrollable nav items on narrow viewports. */
+/* Hide scrollbar but keep scroll (used by horizontally scrollable rows). */
 .scrollbar-none {
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE 10+ */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 .scrollbar-none::-webkit-scrollbar {
-  display: none; /* Chrome, Safari */
+  display: none;
+}
+
+/* Safe-area helpers for the fixed bottom tab bar on notched iPhones. */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.h-safe-bottom {
+  height: env(safe-area-inset-bottom);
 }

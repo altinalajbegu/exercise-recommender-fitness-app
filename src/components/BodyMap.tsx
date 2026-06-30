@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-// @ts-expect-error - library has its own types when installed via npm
+// @ts-ignore - react-body-highlighter types are inconsistent across versions
 import Model from 'react-body-highlighter';
 import type { Muscle, MuscleRegion, ActivationLevel } from '@/types';
 import { MUSCLE_LABEL } from '@/data/muscles';
@@ -35,21 +35,21 @@ import {
 //   - Muted darker shades for INCIDENTAL muscles (background signal)
 // The user reads vivid as "today's goal" and muted as "you also hit this."
 const HIGHLIGHT_COLORS = [
-  '#3b82f6', // freq 1 — blue (target, < 25%)
-  '#8b5cf6', // freq 2 — violet (target, 25-50%)
-  '#ec4899', // freq 3 — pink (target, 50%+)
+  '#7f9b3a', // freq 1 — blue (target, < 25%)
+  '#a9cf2f', // freq 2 — violet (target, 25-50%)
+  '#c6f23a', // freq 3 — pink (target, 50%+)
 ] as const;
-const COVERED_COLOR = '#10b981'; // emerald-500 — target, all covered
+const COVERED_COLOR = '#e6ff66'; // lime — target, all covered
 
 // Incidental slugs: same hues, ~40% saturation, conveys "secondary
 // signal." Designed to stay readable on dark background while
 // definitely looking calmer than target colors.
 const HIGHLIGHT_COLORS_INCIDENTAL = [
-  '#2c3e5c', // muted blue
-  '#3a2f56', // muted violet
-  '#56293f', // muted pink
+  '#3e4a26', // muted blue
+  '#586a2c', // muted violet
+  '#6f8a30', // muted pink
 ] as const;
-const COVERED_COLOR_INCIDENTAL = '#1f4d3e'; // muted emerald
+const COVERED_COLOR_INCIDENTAL = '#5a6a24'; // muted emerald
 
 export interface BodyMapMuscleData {
   muscle: Muscle;
@@ -205,7 +205,7 @@ export function BodyMap({
   return (
     <div className="space-y-3">
       <div className="flex justify-center">
-        <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
+        <div className="inline-flex rounded-md border border-line overflow-hidden text-sm">
           {(['anterior', 'posterior'] as const).map((v) => (
             <button
               key={v}
@@ -213,8 +213,8 @@ export function BodyMap({
               className={
                 'px-4 py-1.5 transition-colors ' +
                 (view === v
-                  ? 'bg-blue-500 text-white'
-                  : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800')
+                  ? 'bg-accent text-accent-foreground'
+                  : 'bg-surface hover:bg-surface-muted')
               }
             >
               {v === 'anterior' ? 'Front' : 'Back'}
@@ -225,10 +225,10 @@ export function BodyMap({
 
       <div className="relative flex justify-center" style={{ minHeight: size * 1.6 }}>
         <Model
-          data={libraryData}
+          data={libraryData as never[]}
           type={view}
           highlightedColors={highlightedColors}
-          bodyColor="#475569"
+          bodyColor="#2a2e35"
           style={{ width: size, height: 'auto' }}
           onClick={handleClick}
         />
@@ -238,7 +238,7 @@ export function BodyMap({
           Sits below the figure so it never overlaps the body, even
           on narrow viewports. */}
       {view === 'posterior' && zoomable.size > 0 && (
-        <div className="text-xs text-slate-500 dark:text-slate-400 italic text-center">
+        <div className="text-xs text-muted italic text-center">
           Tap upper back for detail →
         </div>
       )}
@@ -254,7 +254,7 @@ function Legend() {
   // swatch carry the precise meaning for users who want detail.
   const items = [
     {
-      color: '#475569',
+      color: '#2a2e35',
       label: 'Not yet',
       tooltip: 'No stimulus this session',
     },
@@ -281,7 +281,7 @@ function Legend() {
   ];
   return (
     <div className="space-y-1.5">
-      <div className="flex justify-center flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex justify-center flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
         {items.map(({ color, label, tooltip }) => (
           <div
             key={label}
@@ -289,14 +289,14 @@ function Legend() {
             title={tooltip}
           >
             <span
-              className="inline-block w-3 h-3 rounded-sm border border-slate-400/50"
+              className="inline-block w-3 h-3 rounded-sm border border-line-strong"
               style={{ background: color }}
             />
             <span>{label}</span>
           </div>
         ))}
       </div>
-      <div className="flex justify-center text-xs text-slate-400 dark:text-slate-500 italic text-center px-4">
+      <div className="flex justify-center text-xs text-faint italic text-center px-4">
         Heavy and goal-hit both mean &quot;fine to move on.&quot; Only
         goal-hit stops the recommender from suggesting more.
       </div>

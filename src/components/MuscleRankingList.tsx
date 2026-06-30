@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import type { Muscle, MuscleRegion, ActivationLevel } from '@/types';
 import { MUSCLE_LABEL, REGION_LABEL } from '@/data/muscles';
 
@@ -58,12 +59,12 @@ interface MuscleRankingListProps {
 
 // Activation level → CSS class for the small badge
 const BADGE_BY_ACTIVATION: Record<ActivationLevel, string> = {
-  tertiary: 'bg-blue-500/15 text-blue-300 dark:text-blue-300',
-  secondary: 'bg-violet-500/15 text-violet-300 dark:text-violet-300',
-  primary: 'bg-pink-500/15 text-pink-300 dark:text-pink-300',
+  tertiary: 'bg-accent/10 text-accent/70',
+  secondary: 'bg-accent/15 text-accent/90',
+  primary: 'bg-accent/15 text-accent',
 };
 
-const COVERED_BADGE = 'bg-emerald-500/15 text-emerald-400 dark:text-emerald-400';
+const COVERED_BADGE = 'bg-accent/15 text-accent dark:text-accent';
 
 export function MuscleRankingList({
   items,
@@ -129,21 +130,21 @@ function IncidentalSection({
   const sorted = [...items].sort((a, b) => b.coverageScore - a.coverageScore);
 
   return (
-    <div className="border border-slate-200 dark:border-slate-700 rounded-md overflow-hidden">
+    <div className="border border-line rounded-md overflow-hidden">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-slate-600 dark:text-slate-400"
+        className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium hover:bg-surface-muted transition-colors text-muted"
       >
         <span>
           Incidentally hit{' '}
-          <span className="text-xs text-slate-400 font-normal">
+          <span className="text-xs text-faint font-normal">
             ({items.length} muscles outside today's target)
           </span>
         </span>
-        <span className="text-xs text-slate-500">{open ? '▾' : '▸'}</span>
+        <span className="text-xs text-muted">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
-        <div className="px-3 pb-3 pt-1 space-y-1.5 border-t border-slate-100 dark:border-slate-800">
+        <div className="px-3 pb-3 pt-1 space-y-1.5 border-t border-line">
           {sorted.map((item) => (
             <MuscleRow
               key={item.muscle}
@@ -194,7 +195,7 @@ function FlatView({
         />
       ))}
       {hidden > 0 && (
-        <div className="text-xs text-slate-500 dark:text-slate-500 pt-1">
+        <div className="text-xs text-faint pt-1">
           + {hidden} more muscles
         </div>
       )}
@@ -256,18 +257,18 @@ function RegionGroup({
   const [open, setOpen] = useState(true);
   const covered = items.filter((i) => i.isWellCovered).length;
   return (
-    <div className="border border-slate-200 dark:border-slate-700 rounded-md overflow-hidden">
+    <div className="border border-line rounded-md overflow-hidden">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+        className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium hover:bg-surface-muted transition-colors"
       >
         <span>{REGION_LABEL[region]}</span>
-        <span className="text-xs text-slate-500 dark:text-slate-400">
+        <span className="text-xs text-muted">
           {covered}/{items.length} covered {open ? '▾' : '▸'}
         </span>
       </button>
       {open && (
-        <div className="px-3 pb-3 pt-1 space-y-1.5 border-t border-slate-100 dark:border-slate-800">
+        <div className="px-3 pb-3 pt-1 space-y-1.5 border-t border-line">
           {items.map((item) => (
             <MuscleRow
               key={item.muscle}
@@ -303,7 +304,7 @@ function MuscleRow({
     ? COVERED_BADGE
     : item.bestActivation
     ? BADGE_BY_ACTIVATION[item.bestActivation]
-    : 'bg-slate-500/10 text-slate-500 dark:text-slate-500';
+    : 'bg-surface-muted text-faint';
 
   const badgeText = item.isWellCovered
     ? 'covered'
@@ -312,26 +313,26 @@ function MuscleRow({
     : 'not hit';
 
   const barColor = item.isWellCovered
-    ? '#10b981'
+    ? '#e6ff66'
     : item.bestActivation === 'primary'
-    ? '#ec4899'
+    ? '#c6f23a'
     : item.bestActivation === 'secondary'
-    ? '#8b5cf6'
+    ? '#a9cf2f'
     : item.bestActivation === 'tertiary'
-    ? '#3b82f6'
-    : '#475569';
+    ? '#7f9b3a'
+    : '#2a2e35';
 
   const interactive = !!onClick;
   const focusClass = isFocused
-    ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-blue-950/30'
+    ? 'ring-2 ring-accent bg-accent/10'
     : '';
   const hoverClass = interactive
-    ? 'hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer'
+    ? 'hover:bg-surface-muted cursor-pointer'
     : '';
 
   return (
     <div
-      className={`flex items-center gap-3 text-sm rounded px-1 py-0.5 transition-colors ${hoverClass} ${focusClass}`}
+      className={`rounded-md px-2 py-1.5 transition-colors ${hoverClass} ${focusClass}`}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
       onClick={interactive ? () => onClick?.(item.muscle) : undefined}
@@ -346,24 +347,35 @@ function MuscleRow({
           : undefined
       }
     >
-      <span className="w-24 sm:w-36 truncate text-slate-700 dark:text-slate-200 font-medium text-xs sm:text-sm">
-        {MUSCLE_LABEL[item.muscle]}
-      </span>
-      <div className="flex-1 h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden min-w-0">
-        <div
-          className="h-full transition-all duration-300"
-          style={{ width: `${fillPct}%`, background: barColor }}
-        />
-      </div>
-      <span className={`hidden sm:inline-block text-xs px-2 py-0.5 rounded-full whitespace-nowrap font-medium ${badgeClass}`}>
-        {badgeText}
-      </span>
-      <span className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 tabular-nums w-12 sm:w-14 text-right font-semibold">
-        {item.coverageScore.toFixed(1)}
-        <span className="text-[10px] sm:text-xs text-slate-400 font-normal">
-          /{item.threshold.toFixed(1)}
+      {/* Name + score share the top line — the label is shown in full,
+          never truncated, so "Triceps (long head)" etc. stay legible. */}
+      <div className="flex items-baseline justify-between gap-2 mb-1.5">
+        <span className="text-content font-medium text-sm leading-tight">
+          {MUSCLE_LABEL[item.muscle]}
         </span>
-      </span>
+        <span className="text-xs text-content tabular-nums font-semibold shrink-0">
+          {item.coverageScore.toFixed(1)}
+          <span className="text-[10px] text-faint font-normal">
+            /{item.threshold.toFixed(1)}
+          </span>
+        </span>
+      </div>
+      {/* Coverage bar + status badge sit below on their own full-width
+          line, so the row breathes instead of cramming four columns. */}
+      <div className="flex items-center gap-2">
+        <div className="flex-1 h-2 bg-surface-muted rounded-full overflow-hidden min-w-0">
+          <motion.div
+            className="h-full rounded-full"
+            style={{ background: barColor }}
+            initial={{ width: 0 }}
+            animate={{ width: `${fillPct}%` }}
+            transition={{ type: 'spring', stiffness: 200, damping: 30 }}
+          />
+        </div>
+        <span className={`text-[10px] px-1.5 py-0.5 rounded-full whitespace-nowrap font-medium shrink-0 ${badgeClass}`}>
+          {badgeText}
+        </span>
+      </div>
     </div>
   );
 }
