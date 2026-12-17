@@ -307,8 +307,13 @@ function scoreExercise(
   } else if (sessionPosition >= 3 && exercise.type === 'isolation') {
     score += SEQUENCING_BONUS;
   } else if (sessionPosition >= 2 && exercise.type === 'compound') {
-    if (exercise.difficulty === 'advanced') {
-      // Deadlift / back squat / front squat as the 3rd+ exercise: bad.
+    // Erectors as a PRIMARY mover = heavy spinal loading (deadlift, rack
+    // pull). Do it fresh or not at all, same as the advanced lifts.
+    const loadsSpine = exercise.activations.some(
+      (x) => x.muscle === 'erectors' && x.level === 'primary'
+    );
+    if (exercise.difficulty === 'advanced' || loadsSpine) {
+      // Deadlift / rack pull / back squat / front squat as the 3rd+ exercise: bad.
       score -= LATE_ADVANCED_COMPOUND_PENALTY;
     } else {
       score -= SEQUENCING_BONUS * 0.5;
