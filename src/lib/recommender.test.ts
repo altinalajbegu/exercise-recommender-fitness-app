@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { recommend, recommendForMuscle } from './recommender';
 import { regionCoverage } from './coverage';
-import { FULL_GYM_EQUIPMENT } from './equipment';
+import { GYM_SETUPS } from './equipment';
 import type { LoggedExercise } from '@/types';
 
 /**
@@ -24,7 +24,7 @@ describe('recommender — off-target collateral (upright row on push day)', () =
     const recs = recommendForMuscle('side_delts', {
       targetRegions: [...PUSH_DAY],
       logged: [],
-      available: FULL_GYM_EQUIPMENT,
+      available: GYM_SETUPS.full_gym.equipment,
       weekLogged: [],
       limit: 5,
     });
@@ -38,7 +38,7 @@ describe('recommender — off-target collateral (upright row on push day)', () =
     const recs = recommend({
       targetRegions: [...PUSH_DAY],
       logged: [],
-      available: FULL_GYM_EQUIPMENT,
+      available: GYM_SETUPS.full_gym.equipment,
       weekLogged: [],
       limit: 8,
     });

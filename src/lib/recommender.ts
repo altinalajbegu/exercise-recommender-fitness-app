@@ -6,6 +6,7 @@ import type {
   Muscle,
   MuscleRegion,
   Equipment,
+  ExperienceLevel,
 } from '@/types';
 import { EXERCISES, getExercise } from '@/data/exercises';
 import { MUSCLE_LABEL, MUSCLE_REGION } from '@/data/muscles';
@@ -48,7 +49,7 @@ export interface RecommenderOptions {
   /** All logs in past 7 days (incl. today); enables weekly-volume bias. */
   weekLogged?: LoggedExercise[];
   limit?: number;
-  experienceLevel?: 'beginner' | 'intermediate' | 'advanced';
+  experienceLevel?: ExperienceLevel;
 }
 
 // === Scoring weights — every value is a tunable product decision ===
