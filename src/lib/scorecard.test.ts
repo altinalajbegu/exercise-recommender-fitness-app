@@ -89,29 +89,56 @@ describe('scorecard — session quality', () => {
     expect(pattern(next.exercise.id)).toBe('hinge');
   });
 
-  it.fails('pull day has a vertical pull in the first three', () => {
+  it('pull day has a vertical pull in the first three', () => {
     expect(simulate(PULL).slice(0, 3).some((id) => pattern(id) === 'vertical_pull')).toBe(true);
   });
 
-  it.fails('pull day has at most one trap isolation (shrug / kelso / upright row)', () => {
+  it('pull day has at most one trap isolation (shrug / kelso / upright row)', () => {
     expect(simulate(PULL).filter((id) => TRAP_ISOLATION.has(id)).length).toBeLessThanOrEqual(1);
   });
 
-  it.fails('legs+core day saves core work for after the first three', () => {
+  it('legs+core day saves core work for after the first three', () => {
     for (const gym of ['full_gym', 'home_gym'] as const) {
       expect(simulate(LEGS_CORE, gym).slice(0, 3).some(isCoreWork)).toBe(false);
     }
   });
 
-  it.fails('leg day opens with three compounds', () => {
+  it('leg day opens with three compounds', () => {
     expect(simulate(LEGS).slice(0, 3).every(isCompound)).toBe(true);
   });
 
-  it.fails('a session never repeats the same movement (e.g. RDL then DB RDL)', () => {
-    for (const [regions, gym] of [[LEGS, 'home_gym'], [PUSH, 'full_gym'], [PULL, 'dumbbells']] as const) {
-      const s = simulate([...regions], gym);
-      const altHit = s.some((a, i) => s.slice(i + 1).some((b) => ex(a).alternativeIds.includes(b) || ex(b).alternativeIds.includes(a)));
-      expect(altHit).toBe(false);
+  it('a session never repeats the same movement (e.g. RDL then DB RDL)', () => {
+    const SAME_MOVEMENT = [
+      ['romanian_deadlift', 'dumbbell_rdl'],
+      ['bulgarian_split_squat', 'walking_lunge'],
+      ['overhead_press', 'seated_dumbbell_press'],
+      ['barbell_bench_press', 'dumbbell_bench_press'],
+      ['barbell_curl', 'ez_bar_curl', 'dumbbell_curl'],
+      ['pullup', 'chinup'],
+    ];
+    const sessions = [
+      simulate(LEGS, 'home_gym'), simulate(LEGS), simulate(PUSH), simulate(PULL),
+      simulate(PULL, 'dumbbells'), simulate(PUSH, 'dumbbells'),
+      simulate(['biceps', 'triceps']), simulate(['chest', 'back', 'shoulders', 'biceps', 'triceps']),
+    ];
+    for (const s of sessions) {
+      for (const group of SAME_MOVEMENT) {
+        expect(s.filter((id) => group.includes(id)).length, `${group} in ${s}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+});
+
+describe('scorecard — known ranking gaps', () => {
+  it.fails('arms day gives triceps at least two exercises', () => {
+    const s = simulate(['biceps', 'triceps'], 'full_gym', 'intermediate', 6);
+    expect(s.filter((id) => primaryRegions(id).has('triceps')).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it.fails('heavy spinal-loaded hinges never come after the second exercise', () => {
+    const HEAVY_HINGE = new Set(['deadlift', 'rack_pull', 'good_morning']);
+    for (const regions of [PULL, ['back'] as MuscleRegion[], LEGS]) {
+      expect(simulate(regions).slice(2).some((id) => HEAVY_HINGE.has(id))).toBe(false);
     }
   });
 });

@@ -34,6 +34,10 @@ import { getExercise } from '@/data/exercises';
 const COVERAGE_TIER_LOW = 2.0;       // heavy indirect stimulus → less direct work needed
 const COVERAGE_TIER_STANDARD = 3.0;  // moderate indirect stimulus
 const COVERAGE_TIER_HIGH = 4.0;      // little indirect stimulus → needs deliberate work
+// Large movers (LARGE_MOVERS below) need ~two direct exercises per session:
+// 10+ weekly sets (Schoenfeld 2017) over ~2 sessions/week (Schoenfeld 2016
+// frequency meta-analysis) ≈ 5-6 sets a session. One 3-set exercise = 3.0.
+const COVERAGE_TIER_LARGE = 6.0;
 
 // DIRECT-WORK REQUIREMENT (target muscles only).
 // If you deliberately TARGET a muscle today, spillover alone shouldn't mark
@@ -46,17 +50,43 @@ const COVERAGE_TIER_HIGH = 4.0;      // little indirect stimulus → needs delib
 // Incidental (non-target) muscles are unaffected; this lives in regionCoverage.
 const DIRECT_WORK_THRESHOLD_BUMP = 2.0;
 
+// ACCESSORY MUSCLES — trained mostly as a by-product of the main lifts,
+// so they never *drive* exercise choice: no direct-work bump, and the
+// recommender halves their gap-fill pull. Encodes the exercise-order
+// principle "large before small, multi-joint before single-joint"
+// (ACSM 2009 progression position stand; Simão et al. 2012 review).
+// Without this, every back/leg/core sub-muscle demanded its own direct
+// exercise, so pull days chased traps (shrugs, Kelso, rack pulls)
+// instead of a vertical pull, and leg days put hip abduction + calf
+// raises ahead of leg press. They still get filled, just later.
+export const ACCESSORY_MUSCLES: ReadonlySet<Muscle> = new Set<Muscle>([
+  'upper_traps', 'mid_traps', 'lower_traps', 'rhomboids', 'erectors',
+  'lower_chest', 'brachialis',
+  'calves', 'adductors', 'abductors',
+  'transverse_abdominis',
+]);
+
+// LARGE MOVERS — the driver muscles of the large groups (chest, back,
+// thighs). While any targeted one is still under-covered, the recommender
+// defers exercises that train only smaller muscles: same exercise-order
+// principle as above. Keeps core work last on legs+core days and curls
+// behind the back work on pull days, without special-casing either.
+export const LARGE_MOVERS: ReadonlySet<Muscle> = new Set<Muscle>([
+  'upper_chest', 'mid_chest', 'lats', 'quads', 'glutes', 'hamstrings',
+]);
+
 export const MUSCLE_COVERAGE_THRESHOLD: Record<Muscle, number> = {
-  // Chest — differentiated by spillover from typical pressing.
-  // Upper chest needs deliberate work (incline angles); mid chest gets
-  // hammered by any horizontal press → low threshold; lower chest sits
-  // between the two (decline is real but not common in most programs).
+  // Chest — one muscle modelled as heads, and every press hits two of
+  // them (3 primary + 1.5 secondary). HIGH (4.0) per head means a flat +
+  // an incline press covers chest — the same two-exercise bar as the
+  // other large movers. LARGE (6.0) per head would demand ~4 chest lifts.
+  // Lower chest is an accessory (dips/decline are optional).
   upper_chest: COVERAGE_TIER_HIGH,
-  mid_chest: COVERAGE_TIER_LOW,
+  mid_chest: COVERAGE_TIER_HIGH,
   lower_chest: COVERAGE_TIER_STANDARD,
   // Back — lats and lower traps need direct work; mid-back gets hit
   // by any horizontal pull; erectors get indirect from compounds.
-  lats: COVERAGE_TIER_HIGH,
+  lats: COVERAGE_TIER_LARGE,
   upper_traps: COVERAGE_TIER_STANDARD,
   mid_traps: COVERAGE_TIER_STANDARD,
   lower_traps: COVERAGE_TIER_HIGH,
@@ -76,9 +106,9 @@ export const MUSCLE_COVERAGE_THRESHOLD: Record<Muscle, number> = {
   triceps_medial_head: COVERAGE_TIER_LOW,
   forearms: COVERAGE_TIER_HIGH,
   // Legs
-  quads: COVERAGE_TIER_STANDARD,
-  hamstrings: COVERAGE_TIER_HIGH,
-  glutes: COVERAGE_TIER_HIGH,
+  quads: COVERAGE_TIER_LARGE,
+  hamstrings: COVERAGE_TIER_LARGE,
+  glutes: COVERAGE_TIER_LARGE,
   adductors: COVERAGE_TIER_STANDARD,
   abductors: COVERAGE_TIER_STANDARD,
   calves: COVERAGE_TIER_HIGH,
@@ -224,9 +254,10 @@ export function regionCoverage(
     // for ranking (see findUnderCoveredMuscles); `threshold` stays the
     // base value for display (the body-map tick).
     const gotPrimary = existing?.bestActivation === 'primary';
-    const effectiveThreshold = gotPrimary
-      ? threshold
-      : threshold + DIRECT_WORK_THRESHOLD_BUMP;
+    const effectiveThreshold =
+      gotPrimary || ACCESSORY_MUSCLES.has(muscle)
+        ? threshold
+        : threshold + DIRECT_WORK_THRESHOLD_BUMP;
     return {
       muscle,
       region: MUSCLE_REGION[muscle],
