@@ -488,3 +488,47 @@ audit**, and is the owner's call. Options if we revisit:
 
 The audit deliberately does NOT change recommender weights — data
 correctness and ranking heuristics are separate concerns.
+
+---
+
+## ADDITIONS — 2026-12-16 (88 → 93 entries)
+
+Found by the recommendation scorecard (`src/lib/scorecard.test.ts`),
+which simulates whole sessions per equipment preset. Tagged with the
+same method as above (ExRx Target→primary / Synergist→secondary, then
+principle #3 and the length-change test). All dumbbell-only so every
+gym preset (full / home / dumbbells) gets them.
+
+| Exercise | Gap it closes | Tags |
+|---|---|---|
+| goblet_squat | Home/dumbbell users had no bilateral squat; beginners lose back squat (advanced) | quads P · glutes S · adductors S |
+| dumbbell_wrist_curl | Forearms region had **no** forearm-primary exercise | forearms P |
+| reverse_curl | Same; a second forearm movement | forearms P · brachialis P · biceps_long T |
+| dumbbell_calf_raise | Home/dumbbell users had no calf exercise (both existing ones are machines) | calves P |
+| dumbbell_kickback | Dumbbell preset had one triceps movement | triceps_lateral P · triceps_medial S |
+
+**goblet_squat** — ExRx has no goblet page; it files the closest movement
+as Dumbbell Front Squat under Quadriceps (Target). Tagged like
+`front_squat` minus its erector/abs entries: those reflect heavy barbell
+front-loading, and goblet loads are light (principle #3).
+
+**reverse_curl** — ExRx Barbell Reverse Curl: Target brachioradialis
+(our `forearms`), Synergists brachialis + biceps. Brachialis promoted to
+primary per the house convention already applied to `hammer_curl` (it's
+the prime elbow flexor regardless of forearm position). Biceps demoted
+to tertiary: pronation puts it at a mechanical disadvantage, the same
+reasoning the audit used for pronated pulling.
+
+**dumbbell_wrist_curl** — ExRx Wrist Curl: Target wrist flexors.
+
+**Not added: reverse wrist curl.** Our model has a single `forearms`
+muscle, so a reverse wrist curl (extensors) would read as the same
+movement as a wrist curl and the session-repeat rule would hide it.
+Worth adding only if `forearms` is ever split into flexors/extensors.
+
+**dumbbell_kickback** — ExRx: Target triceps. Arm at the side/behind
+shortens the long head, so tagged exactly like `tricep_pushdown`
+(lateral P / medial S), consistent with the pushdown rationale above.
+
+**dumbbell_calf_raise** — ExRx single-leg calf raise: Target
+gastrocnemius, Synergist soleus; both are our `calves`.

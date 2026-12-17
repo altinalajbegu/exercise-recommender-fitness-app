@@ -143,13 +143,13 @@ describe('scorecard — known ranking gaps', () => {
   });
 });
 
-describe('scorecard — exercise database gaps', () => {
-  it.fails('forearms day leads with a forearm exercise', () => {
+describe('scorecard — exercise database coverage', () => {
+  it('forearms day leads with a forearm exercise', () => {
     const [first] = simulate(['forearms'], 'full_gym', 'intermediate', 1);
     expect(primaryRegions(first).has('forearms')).toBe(true);
   });
 
-  it.fails('home-gym beginner gets a bilateral squat on leg day', () => {
+  it('home-gym beginner gets a bilateral squat on leg day', () => {
     expect(simulate(LEGS, 'home_gym', 'beginner').some((id) => pattern(id) === 'squat')).toBe(true);
   });
 });
