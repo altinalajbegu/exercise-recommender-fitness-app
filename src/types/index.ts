@@ -313,53 +313,6 @@ export interface UserProfile {
 }
 
 // ============================================================
-// NUTRITION
-// ============================================================
-
-export type MealCategory = 'breakfast' | 'lunch' | 'dinner' | 'snack';
-
-// A "food" is a reusable item the user has saved. e.g., "6oz chicken
-// breast" with its macros. They can save what they eat repeatedly
-// to avoid re-entering or re-AI-estimating each time.
-export interface Food {
-  id: string;
-  name: string;
-  // Macros for ONE serving as defined by `servingDescription`.
-  servingDescription: string;    // e.g., "1 cup", "100g", "1 medium"
-  caloriesKcal: number;
-  proteinG: number;
-  carbsG: number;
-  fatG: number;
-  // How this food was created — useful for showing "AI estimated"
-  // badges and for letting the user re-estimate if desired.
-  source: 'manual' | 'ai_estimated' | 'demo';
-  createdAt: number;
-}
-
-// A meal entry is "I ate X today." It either references a saved
-// Food (foodId) OR is a one-off entry with macros embedded directly.
-// We don't force everything to be a saved Food because the most
-// common case is "I ate a chipotle bowl, AI tell me macros, log it,
-// never see this exact thing again."
-export interface MealEntry {
-  id: string;
-  date: string;                  // "YYYY-MM-DD" (local)
-  category: MealCategory;
-  description: string;           // free text the user wrote / picked
-  foodId?: string;               // if from saved Foods
-  servings: number;              // multiplier on the food's macros
-  // Embedded macros (computed at log time). We store these directly
-  // even when foodId is set, so editing a Food later doesn't
-  // retroactively change historical logs.
-  caloriesKcal: number;
-  proteinG: number;
-  carbsG: number;
-  fatG: number;
-  source: 'manual' | 'ai_estimated' | 'saved_food' | 'demo';
-  loggedAt: number;
-}
-
-// ============================================================
 // RECOMMENDER OUTPUT
 // ============================================================
 //
