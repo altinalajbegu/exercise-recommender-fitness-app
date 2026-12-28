@@ -191,11 +191,12 @@ export interface Exercise {
 // Decision revisited 2026-06-18 with the owner (this reopens the old
 // "name only" lock): name-only made every weekly-volume number a proxy
 // — each logged exercise was ASSUMED to be 3 sets — which undercut the
-// volume-landmark and trend charts that the science leans on. We now
+// weekly targets and trend charts that the science leans on. We now
 // record real sets + reps, but keep entry near-zero-friction by
-// PRE-FILLING both from the exercise's suggested scheme (schemes.ts)
-// and, on repeat logs, from the last time you did that lift. You only
-// touch the steppers if you went off-plan.
+// PRE-FILLING both: the sets the recommendation card asks for, and the
+// reps from the last time you did that lift or, the first time, its
+// suggested scheme (schemes.ts). You only touch the steppers if you
+// went off-plan.
 //
 // Weight is still deliberately OUT: it has no smart default on the
 // first entry of a lift, so it's the only field with real friction —
@@ -203,7 +204,7 @@ export interface Exercise {
 //
 // `sets`/`reps` are OPTIONAL so logs written before this change (and
 // pure-logic test fixtures) read back as the old implicit 3-set
-// assumption via `?? SETS_PER_LOGGED_EXERCISE`. Reps feeds no volume
+// assumption via `?? DEFAULT_SETS`. Reps feeds no volume
 // math (volume is set-based) — it's a record + a light overload
 // signal — so it's allowed to be absent.
 
@@ -279,9 +280,13 @@ export type GymSetup = 'full_gym' | 'home_gym' | 'dumbbells';
 
 export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced';
 
+/** What the set targets aim for. Rules per goal live in lib/goals.ts. */
+export type TrainingGoal = 'growth' | 'strength';
+
 export interface UserProfile {
   /** Display name. Optional. */
   name?: string;
+  goal: TrainingGoal;
   gym: GymSetup;
   experience: ExperienceLevel;
   updatedAt: number;
@@ -300,6 +305,7 @@ export interface ExerciseRecommendation {
   score: number;                 // raw score (debug / sorting)
   matchScore: number;            // normalized 0-100 for display
   matchTier: 'strong' | 'good' | 'decent';
+  sets: number;                  // sets to do now, from what today still needs
   reasons: string[];             // 1–3 short reasons; shown in UI
   // Which uncovered muscles this exercise fills. Used for UI
   // grouping and for showing the user *why* the recommendation.
@@ -308,20 +314,4 @@ export interface ExerciseRecommendation {
   // "Barbell Shrug" might list "Dumbbell Shrug" here). These
   // came from variant deduplication during ranking.
   variantIds: string[];
-}
-
-// Coverage of a session: which muscles in the target regions
-// have been hit and at what level. This is a derived value
-// (computed from logged exercises) but we expose it as a type
-// because the UI shows it directly.
-export interface MuscleCoverage {
-  muscle: Muscle;
-  region: MuscleRegion;
-  // Highest activation level hit so far. undefined = not hit.
-  // We collapse multiple hits to "best" because doing two
-  // tertiary-activation exercises for a muscle isn't really
-  // "covering" it the way one primary does.
-  bestActivation?: ActivationLevel;
-  // Which logged exercises hit this muscle (for tooltips).
-  hitByExerciseIds: string[];
 }

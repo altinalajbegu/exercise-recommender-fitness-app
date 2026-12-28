@@ -1,7 +1,6 @@
-import type { MuscleRegion, TrainingLogEntry } from '@/types';
-import { getExercise } from '@/data/exercises';
-import { MUSCLE_REGION } from '@/data/muscles';
-import { SETS_PER_LOGGED_EXERCISE } from './coverage';
+import type { TrainingLogEntry } from '@/types';
+import type { MuscleGroup } from './goals';
+import { countGroupSets, setsOf } from './volume';
 
 export type { TrainingLogEntry };
 
@@ -16,7 +15,7 @@ export type { TrainingLogEntry };
  *
  * Pure logic: the repository hands us flattened {date, exerciseId}
  * entries (date = the session's local day); we bucket them into ISO
- * weeks (Monday-start) and sum direct working sets. Empty weeks are
+ * weeks (Monday-start) and count sets per muscle group. Empty weeks are
  * emitted as zero buckets on purpose — gaps in the bars ARE the
  * consistency signal.
  */
@@ -25,8 +24,8 @@ export interface WeekBucket {
   weekStart: string; // "YYYY-MM-DD" — the Monday of the week
   label: string; // short "Jun 9" of the Monday
   isCurrent: boolean; // the in-progress week
-  totalSets: number; // sum of working sets across all logged exercises
-  byRegion: Record<MuscleRegion, number>; // direct sets per muscle group
+  totalSets: number; // sets performed, each counted once
+  groupSets: Map<MuscleGroup, number>; // see countGroupSets
 }
 
 function localDateStr(d: Date): string {
@@ -45,19 +44,6 @@ function mondayOf(d: Date): Date {
   return x;
 }
 
-function emptyRegions(): Record<MuscleRegion, number> {
-  return {
-    chest: 0,
-    back: 0,
-    shoulders: 0,
-    biceps: 0,
-    triceps: 0,
-    forearms: 0,
-    legs: 0,
-    core: 0,
-  };
-}
-
 /**
  * Bucket a flat training log into a continuous series of the last
  * `weeks` weeks, newest LAST (so bars read left→old, right→now).
@@ -70,51 +56,25 @@ export function computeWeeklyTrend(
   now: Date = new Date()
 ): WeekBucket[] {
   const currentMonday = mondayOf(now);
-  const currentMondayStr = localDateStr(currentMonday);
-
-  // Pre-build the continuous week skeleton (oldest → current).
-  const buckets: WeekBucket[] = [];
-  const indexByWeek = new Map<string, number>();
-  for (let i = weeks - 1; i >= 0; i--) {
-    const monday = new Date(currentMonday);
-    monday.setDate(currentMonday.getDate() - i * 7);
-    const weekStart = localDateStr(monday);
-    indexByWeek.set(weekStart, buckets.length);
-    buckets.push({
-      weekStart,
-      label: monday.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-      }),
-      isCurrent: weekStart === currentMondayStr,
-      totalSets: 0,
-      byRegion: emptyRegions(),
-    });
-  }
-
+  const entriesByWeek = new Map<string, TrainingLogEntry[]>();
   for (const entry of entries) {
-    const ex = getExercise(entry.exerciseId);
-    if (!ex) continue;
-    const monday = mondayOf(new Date(entry.date + 'T00:00:00'));
-    const idx = indexByWeek.get(localDateStr(monday));
-    if (idx === undefined) continue; // outside the window
-
-    const bucket = buckets[idx];
-    const setCount = entry.sets ?? SETS_PER_LOGGED_EXERCISE;
-    bucket.totalSets += setCount;
-
-    // Direct sets per group: each exercise counts once per region it's
-    // a primary mover for (mirrors computeWeeklyGroupVolume).
-    const primaryRegions = new Set<MuscleRegion>();
-    for (const act of ex.activations) {
-      if (act.level === 'primary') primaryRegions.add(MUSCLE_REGION[act.muscle]);
-    }
-    for (const region of primaryRegions) {
-      bucket.byRegion[region] += setCount;
-    }
+    const weekStart = localDateStr(mondayOf(new Date(entry.date + 'T00:00:00')));
+    entriesByWeek.set(weekStart, [...(entriesByWeek.get(weekStart) ?? []), entry]);
   }
 
-  return buckets;
+  return Array.from({ length: weeks }, (_, i) => {
+    const monday = new Date(currentMonday);
+    monday.setDate(currentMonday.getDate() - (weeks - 1 - i) * 7);
+    const weekStart = localDateStr(monday);
+    const inWeek = entriesByWeek.get(weekStart) ?? [];
+    return {
+      weekStart,
+      label: monday.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      isCurrent: i === weeks - 1,
+      totalSets: inWeek.reduce((sum, e) => sum + setsOf(e), 0),
+      groupSets: countGroupSets(inWeek),
+    };
+  });
 }
 
 /** Mean of the non-zero (trained) weeks — the dashed reference line. */

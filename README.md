@@ -20,14 +20,19 @@ coverage accumulates.
 
 The recommender accounts for:
 
-- Per-session coverage (how much each muscle has been trained
-  *this session*, weighted by activation level)
-- Weekly volume (Schoenfeld 2017's ~10 sets/week hypertrophy floor)
-- Recent exercise history (a built-in penalty against repeating the
-  same exercise within a week — variety is good)
+- Your goal (muscle growth or strength), which sets a weekly range of
+  sets for each muscle group and, for strength, for each main lift
+- Every set of the past 7 days: it counts 1 for the muscle an exercise
+  mainly trains and ½ for each one it assists. The fewer sets a muscle
+  has had, the more its next one is worth
+- Your split, which spreads those sets over the days you train a muscle
 - Sequencing (compounds early, isolations late)
-- Wrong-region penalties (e.g., bent-over row gets penalized on a
-  pure push day because its primary movers are out of target)
+- Variety within the week (never for main lifts on a strength goal)
+- Wasted work (e.g., no bent-over row on a push day, because its
+  primary movers are out of target)
+
+Muscle groups, targets, curves and main lifts are all in
+[`src/lib/goals.ts`](src/lib/goals.ts), with sources.
 
 **Nutrition side.** Describe what you ate in natural language ("two
 slices of pepperoni pizza", "chicken bowl with rice and veggies").
@@ -103,10 +108,9 @@ agnostic.
 
 **Intentional choices:**
 
-- No exercise set/rep/weight logging. Cardinality of muscle coverage
-  is the primary signal; adding set-level granularity would 5x the
-  storage and complexity for marginal recommender benefit. Suggested
-  schemes are surfaced on recommendation cards as a hint.
+- No weight logging. Sets are what the recommender counts, so one tap
+  logs the sets and reps shown on the card, and you only touch the
+  steppers if you did something else.
 - No login / accounts / sync. Local-first by design. Migration to
   cloud is possible (the repository layer is the seam) but not
   scoped for the MVP.

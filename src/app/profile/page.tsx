@@ -12,7 +12,7 @@ import { TrainingSetupFields } from '@/components/TrainingSetupFields';
 import type { UserProfile } from '@/types';
 
 /**
- * PROFILE — training setup (gym + experience), display name, split
+ * PROFILE — training setup (goal, gym, experience), display name, split
  * manager, app settings.
  *
  * Save model: explicit. Local draft until you click Save, so accidental
@@ -86,6 +86,7 @@ export default function ProfilePage() {
 
       <Section title="Training setup">
         <TrainingSetupFields
+          goal={draft.goal}
           gym={draft.gym}
           experience={draft.experience}
           onChange={update}

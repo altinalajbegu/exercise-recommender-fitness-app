@@ -1,4 +1,5 @@
 import { db } from './db';
+import { DEFAULT_GOAL } from '@/lib/goals';
 import type { UserProfile } from '@/types';
 
 /**
@@ -22,7 +23,8 @@ export async function getProfile(): Promise<UserProfile | null> {
   const { id: _id, ...profile } = row;
   return {
     ...profile,
-    // Absent on pre-2026-12 rows despite the type.
+    // Absent on older rows despite the type.
+    goal: profile.goal ?? DEFAULT_GOAL,
     gym: profile.gym ?? 'full_gym',
     experience: profile.experience ?? 'intermediate',
   };

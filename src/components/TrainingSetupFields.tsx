@@ -1,33 +1,43 @@
 'use client';
 
 import { GYM_SETUPS } from '@/lib/equipment';
-import type { ExperienceLevel, GymSetup } from '@/types';
+import { GOALS } from '@/lib/goals';
+import type { ExperienceLevel, GymSetup, TrainingGoal } from '@/types';
 
 /**
- * Gym + experience pickers, shared by onboarding and the profile editor.
+ * Goal, gym and experience pickers, shared by onboarding and the profile editor.
  * Native radios (visually hidden) give keyboard + screen-reader support.
  */
 
 const EXPERIENCE: Record<ExperienceLevel, { label: string; hint: string }> = {
   beginner: {
     label: 'Beginner',
-    hint: 'Under a year. Skips back squat, deadlift, front squat, nordics, JM press.',
+    hint: 'Under a year. Skips back squat, deadlift, front squat, good mornings, nordics, JM press.',
   },
   intermediate: { label: 'Intermediate', hint: '1–3 years of consistent training.' },
   advanced: { label: 'Advanced', hint: '3+ years. No exercise restrictions.' },
 };
 
 export function TrainingSetupFields({
+  goal,
   gym,
   experience,
   onChange,
 }: {
+  goal: TrainingGoal;
   gym: GymSetup;
   experience: ExperienceLevel;
-  onChange: (patch: { gym?: GymSetup; experience?: ExperienceLevel }) => void;
+  onChange: (patch: { goal?: TrainingGoal; gym?: GymSetup; experience?: ExperienceLevel }) => void;
 }) {
   return (
     <div className="space-y-6">
+      <Choice
+        name="goal"
+        title="What are you training for?"
+        options={GOALS}
+        value={goal}
+        onChange={(v) => onChange({ goal: v })}
+      />
       <Choice
         name="gym"
         title="Where do you train?"

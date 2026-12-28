@@ -3,16 +3,15 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import type { Muscle, MuscleRegion, ActivationLevel } from '@/types';
-import { MUSCLE_LABEL, REGION_LABEL } from '@/data/muscles';
+import { REGION_LABEL } from '@/data/muscles';
 
 /**
  * MUSCLE RANKING LIST
  * ===================
  *
  * The granular companion to the BodyMap. Where the map collapses
- * upper/mid/lower chest into one "chest" region for visualization,
- * this list shows every muscle individually with its actual
- * coverage score and threshold.
+ * whole regions, this list shows one row per muscle GROUP with a set
+ * target: sets done today against today's share of the week.
  *
  * Two display modes:
  *   - 'flat'    — all target-region muscles in one list, sorted by gap
@@ -28,11 +27,15 @@ import { MUSCLE_LABEL, REGION_LABEL } from '@/data/muscles';
  */
 
 export interface MuscleRankingItem {
+  /** Emitted on tap; stands for its whole group. */
   muscle: Muscle;
+  label: string;
   region: MuscleRegion;
   bestActivation?: ActivationLevel;
+  /** Sets today. */
   coverageScore: number;
-  threshold: number;
+  /** Sets to aim for today. Absent when the group has no target. */
+  threshold?: number;
   isWellCovered: boolean;
 }
 
@@ -138,7 +141,7 @@ function IncidentalSection({
         <span>
           Incidentally hit{' '}
           <span className="text-xs text-faint font-normal">
-            ({items.length} muscles outside today's target)
+            ({items.length} without a target today)
           </span>
         </span>
         <span className="text-xs text-muted">{open ? '▾' : '▸'}</span>
@@ -176,8 +179,8 @@ function FlatView({
   const sorted = [...items].sort((a, b) => {
     if (a.isWellCovered && !b.isWellCovered) return 1;
     if (!a.isWellCovered && b.isWellCovered) return -1;
-    const gapA = a.threshold - a.coverageScore;
-    const gapB = b.threshold - b.coverageScore;
+    const gapA = (a.threshold ?? 0) - a.coverageScore;
+    const gapB = (b.threshold ?? 0) - b.coverageScore;
     return gapB - gapA;
   });
 
@@ -233,7 +236,7 @@ function GroupedView({
           key={region}
           region={region}
           items={(byRegion.get(region) ?? []).sort(
-            (a, b) => b.threshold - b.coverageScore - (a.threshold - a.coverageScore)
+            (a, b) => (b.threshold ?? 0) - b.coverageScore - ((a.threshold ?? 0) - a.coverageScore)
           )}
           onMuscleClick={onMuscleClick}
           focusedMuscle={focusedMuscle}
@@ -295,10 +298,10 @@ function MuscleRow({
   onClick?: (muscle: Muscle) => void;
   isFocused?: boolean;
 }) {
-  const fillPct = Math.min(
-    100,
-    (item.coverageScore / Math.max(0.01, item.threshold)) * 100
-  );
+  // A target of 0 means earlier days already covered the week.
+  const fillPct = item.threshold
+    ? Math.min(100, (item.coverageScore / item.threshold) * 100)
+    : 100;
 
   const badgeClass = item.isWellCovered
     ? COVERED_BADGE
@@ -351,31 +354,33 @@ function MuscleRow({
           never truncated, so "Triceps (long head)" etc. stay legible. */}
       <div className="flex items-baseline justify-between gap-2 mb-1.5">
         <span className="text-content font-medium text-sm leading-tight">
-          {MUSCLE_LABEL[item.muscle]}
+          {item.label}
         </span>
         <span className="text-xs text-content tabular-nums font-semibold shrink-0">
-          {item.coverageScore.toFixed(1)}
+          {item.coverageScore}
           <span className="text-[10px] text-faint font-normal">
-            /{item.threshold.toFixed(1)}
+            {item.threshold ? `/${item.threshold}` : ''} sets
           </span>
         </span>
       </div>
       {/* Coverage bar + status badge sit below on their own full-width
           line, so the row breathes instead of cramming four columns. */}
-      <div className="flex items-center gap-2">
-        <div className="flex-1 h-2 bg-surface-muted rounded-full overflow-hidden min-w-0">
-          <motion.div
-            className="h-full rounded-full"
-            style={{ background: barColor }}
-            initial={{ width: 0 }}
-            animate={{ width: `${fillPct}%` }}
-            transition={{ type: 'spring', stiffness: 200, damping: 30 }}
-          />
+      {item.threshold !== undefined && (
+        <div className="flex items-center gap-2">
+          <div className="flex-1 h-2 bg-surface-muted rounded-full overflow-hidden min-w-0">
+            <motion.div
+              className="h-full rounded-full"
+              style={{ background: barColor }}
+              initial={{ width: 0 }}
+              animate={{ width: `${fillPct}%` }}
+              transition={{ type: 'spring', stiffness: 200, damping: 30 }}
+            />
+          </div>
+          <span className={`text-[10px] px-1.5 py-0.5 rounded-full whitespace-nowrap font-medium shrink-0 ${badgeClass}`}>
+            {badgeText}
+          </span>
         </div>
-        <span className={`text-[10px] px-1.5 py-0.5 rounded-full whitespace-nowrap font-medium shrink-0 ${badgeClass}`}>
-          {badgeText}
-        </span>
-      </div>
+      )}
     </div>
   );
 }

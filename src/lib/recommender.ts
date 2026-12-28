@@ -4,104 +4,108 @@ import type {
   LoggedExercise,
   MovementPattern,
   Muscle,
-  MuscleRegion,
-  Equipment,
-  ExperienceLevel,
 } from '@/types';
-import { EXERCISES, getExercise } from '@/data/exercises';
-import { MUSCLE_LABEL, MUSCLE_REGION } from '@/data/muscles';
+import { getExercise } from '@/data/exercises';
+import { MUSCLE_LABEL } from '@/data/muscles';
 import {
-  ACCESSORY_MUSCLES,
-  ACTIVATION_WEIGHT,
-  LARGE_MOVERS,
-  thresholdFor,
-  muscleCoverageScore,
-  findUnderCoveredMuscles,
-  computeWeeklyVolume,
-  weeklyStatusFor,
-  WEEKLY_VOLUME_FLOOR_SETS,
-} from './coverage';
+  GOALS,
+  GROUP_OF,
+  growthValue,
+  MAIN_LIFTS,
+  MAX_GROUP_SETS_PER_SESSION,
+  MUSCLE_GROUPS,
+  SET_CREDIT,
+} from './goals';
+import { suggestedSchemeFor } from './schemes';
+import {
+  isNewMovement,
+  isPrimaryOn,
+  MAX_SETS_PER_EXERCISE,
+  planSession,
+  type GroupStatus,
+  type OpenLift,
+  type PlanOptions,
+  type SessionPlan,
+} from './sessionPlan';
+import { groupLevels, setsOf } from './volume';
 
 /**
- * EXERCISE RECOMMENDER v2
+ * EXERCISE RECOMMENDER v3
  * =======================
  *
  * Pure function. Same inputs → same outputs.
  *
- * Scoring components (each weight is a tunable product decision):
- *   1. Gap-filling — fill under-covered muscles in target regions
- *   2. Overlap penalty — discourage piling onto already-covered muscles
- *   3. Weekly bias — reward muscles "behind" on the week, penalize "ahead"
- *   4. Pattern diversity — bonus for movement patterns not yet done today
- *   5. Sequencing — compounds early, isolations late (with stronger
- *      late-session penalty for advanced compounds like deadlifts)
+ * It answers one question: which exercise's next few sets are worth the
+ * most, given every set done this week? Muscle groups, targets and curves
+ * live in goals.ts. What today still needs, and which exercises could fill
+ * it, comes from sessionPlan.ts.
  *
- * Post-ranking:
- *   - Variant deduplication: collapse near-duplicate exercises (e.g.,
- *     dumbbell shrug + barbell shrug) so the top N recommendations
- *     represent N distinct concepts, with variants exposed as
- *     alternatives the user can swap to.
- *   - Score normalization: 0-100 "match" score, with badge tier.
+ * Order of the list:
+ *   1. Strength goal: main lifts still open, in the plan's order.
+ *   2. Exercises for large muscles, until those have their sets.
+ *   3. Exercises for small muscles.
+ * What you do first gains the most strength. For growth, order made no
+ * difference (https://pubmed.ncbi.nlm.nih.gov/32077380/): there, 2 before 3
+ * only makes sure a session cut short has done the big muscles.
+ *
+ * Within 2 and 3, by score:
+ *   - Set value: gain from the next sets along the growth curve
+ *   - First direct exercise for a muscle today
+ *   - Section steer: the angle this group has had least of
+ *   - Sequencing: open with compounds, never an advanced one late
+ *   - New movement pattern
+ *   - Off-target cost and week-to-week variety
+ *
+ * Near-duplicates are then collapsed, so the top N are N distinct ideas
+ * with the rest offered as swaps.
  */
 
-export interface RecommenderOptions {
-  targetRegions: MuscleRegion[];
-  logged: LoggedExercise[];      // today's session
-  available: Equipment[];
-  /** All logs in past 7 days (incl. today); enables weekly-volume bias. */
-  weekLogged?: LoggedExercise[];
+export interface RecommenderOptions extends PlanOptions {
   limit?: number;
-  experienceLevel?: ExperienceLevel;
 }
 
 // === Scoring weights — every value is a tunable product decision ===
-const GAP_FILL_WEIGHT = 4.0;       // dominant signal
-// Accessory muscles (see coverage.ts) pull at half strength so they're
-// filled after the main movers, not instead of them.
-const ACCESSORY_GAP_SCALE = 0.5;
-const OVERLAP_PENALTY = 1.5;
+// Each one was switched off in 576 simulated sessions (5 splits, 3 gyms,
+// both goals); the ones that changed nothing useful were removed.
+
+// Sets used to compare exercises. Not what the user is told to do.
+const COMPARE_SETS = 3;
+// 3 direct sets on an untrained muscle are worth 0.41 on the curve, so ~4.
+const SET_VALUE_WEIGHT = 10;
+// Every muscle gets its first exercise before one gets its second, so a
+// session cut short has still trained everything.
+const FIRST_DIRECT_BONUS = 1.0;
+// Sections choose between exercises for a group; they never add volume.
+// Incline presses grew the upper chest more than flat ones did:
+// https://pmc.ncbi.nlm.nih.gov/articles/PMC7449336
+const SECTION_STEER_BONUS = 1.5;
+// Sections other work already covers. Exercises aimed only at them (dip,
+// decline press, hammer curl) come after the rest: incline before dips.
+// Flat and decline presses worked the lower chest equally:
+// https://pmc.ncbi.nlm.nih.gov/articles/PMC5504579
+// For the brachialis, no study found settles it.
+const MINOR_SECTIONS: ReadonlySet<Muscle> = new Set<Muscle>(['lower_chest', 'brachialis']);
+const MINOR_SECTION_PENALTY = 1.5;
+// Large muscles only: a row after a pulldown, a hinge after a squat.
 const NEW_PATTERN_BONUS = 1.5;
-const SEQUENCING_BONUS = 1.0;
-const DIFFICULTY_PENALTY = 2.0;
-const WEEKLY_BEHIND_BONUS = 1.5;
-const WEEKLY_AHEAD_PENALTY = 1.0;
-// Penalty when an exercise has already been performed this week.
-// Real lifters reach for a different angle/variation rather than
-// repeating the exact same lift mid-week — even if the muscle group
-// could use more volume, you'd pick a different exercise that hits
-// it. The penalty is sized so that only TRUE near-duplicates (same
-// movement pattern + muscle group) get pushed below alternatives.
-// Not large enough to suppress a same-region exercise entirely if it
-// genuinely fills a gap no other exercise covers.
-const RECENT_REPEAT_PENALTY = 3.0;
-// Penalty for advanced compounds late in session. The user's lived
-// rule: "I'm never doing deadlift as a 3rd exercise, let alone my 2nd."
-// We apply this penalty starting at the 3rd exercise (logged.length >= 2),
-// and the penalty has to be large enough to actually exclude the lift —
-// without this scale, the gap-fill score for a multi-muscle compound
-// like deadlift overrides any mild discouragement.
+// Big enough that a chest day opens with a press, not a cable fly.
+const EARLY_COMPOUND_BONUS = 2.5;
+// Big enough to exclude heavy barbell lifts once you're tired.
 const LATE_ADVANCED_COMPOUND_PENALTY = 8.0;
-// Penalty for compounds whose PRIMARY muscles are mostly outside the
-// user's target regions. Per user feedback: "no one does a bent-over
-// row on chest day just because it touches rear delts — they'd do a
-// face pull." Isolations are surgical, compounds drag in fatigue
-// across regions the user didn't ask to train. Penalty is applied
-// proportional to the mismatch (more out-of-region = bigger penalty).
-const WRONG_REGION_COMPOUND_PENALTY = 6.0;
-// COLLATERAL penalty: every PRIMARY/SECONDARY mover an exercise recruits
-// OUTSIDE the target regions is wasted, fatiguing stimulus. Applies to all
-// exercise types (not just compounds) and is graded by activation weight,
-// so a shotgun lift like the upright row on a push day (drags in upper traps
-// + biceps) ranks below a surgical lateral raise. Per user feedback:
-// "too many incidentally hit muscles that aren't targeted, not enough upside
-// for what you ARE targeting." Sized to bite without nuking a lift that also
-// genuinely fills a target gap.
-const COLLATERAL_OFF_TARGET_PENALTY = 0.5;
-// Absolute reference for a "100% match" raw score. The displayed 0-100 score
-// is normalized against max(top score this run, this reference) — so when the
-// whole field is weak, even the best option doesn't falsely read as 100. A
-// clearly strong single pick scores ~8 raw; calibrated against that.
-const ABSOLUTE_FULL_MATCH_SCORE = 8.0;
+// A prime mover that isn't today's job is wasted fatigue. Per user feedback
+// on upright rows: "too many incidentally hit muscles that aren't targeted,
+// not enough upside for what you ARE targeting."
+const OFF_TARGET_PENALTY = 1.5;
+// Variety across the week. Mild on purpose: some variation helps growth, too
+// much may hurt it (https://pubmed.ncbi.nlm.nih.gov/35438660/). Never applied
+// to main lifts on a strength goal, which aren't scored: a lift gets stronger
+// by being repeated.
+const RECENT_REPEAT_PENALTY = 1.5;
+// Raw score of a "100% match" when nothing is needed anymore. Keeps
+// optional extras from reading as strong as work today still needs.
+const FULL_MATCH_SCORE = 8.0;
+// Extras below this aren't worth your time (a face pull for a finished back).
+const MIN_EXTRA_SCORE = 0.5;
 
 // === Match-badge thresholds (applied to normalized 0-100 score) ===
 export type MatchTier = 'strong' | 'good' | 'decent';
@@ -117,45 +121,6 @@ function tierFor(matchScore: number): MatchTier {
 }
 
 // ============================================================
-// FILTERS
-// ============================================================
-
-/**
- * Already done this session, or the same movement again: same pattern
- * AND the same prime movers (RDL → DB RDL, split squat → walking lunge).
- * Stricter than areVariants(), which also groups "reasonable swaps"
- * (hip thrust for an RDL) — fine for the "Or try" list, wrong for
- * deciding what's left to do today.
- */
-function alreadyCovered(ex: Exercise, logged: LoggedExercise[]): boolean {
-  const primaries = (e: Exercise) =>
-    e.activations.filter((a) => a.level === 'primary').map((a) => a.muscle).sort().join();
-  return logged.some((l) => {
-    const done = getExercise(l.exerciseId);
-    if (!done) return false;
-    return done.id === ex.id || (done.pattern === ex.pattern && primaries(done) === primaries(ex));
-  });
-}
-
-function filterCandidates(options: RecommenderOptions): Exercise[] {
-  const availableSet = new Set(options.available);
-  const targetRegionSet = new Set(options.targetRegions);
-
-  return EXERCISES.filter((ex) => {
-    if (alreadyCovered(ex, options.logged)) return false;
-    for (const req of ex.equipment) if (!availableSet.has(req)) return false;
-    const hitsTarget = ex.activations.some((a) =>
-      targetRegionSet.has(MUSCLE_REGION[a.muscle])
-    );
-    if (!hitsTarget) return false;
-    if (options.experienceLevel === 'beginner' && ex.difficulty === 'advanced') {
-      return false;
-    }
-    return true;
-  });
-}
-
-// ============================================================
 // SCORING
 // ============================================================
 
@@ -164,276 +129,138 @@ interface ScoredExercise {
   score: number;
   reasons: string[];
   fillsMuscles: Muscle[];
-  /** Large-before-small: ranks below every non-deferred exercise. */
-  deferred: boolean;
+  sets: number;
+  /** Trains a large muscle that still needs work. */
+  trainsLarge: boolean;
+}
+
+/** Muscles to work on now: the unfinished ones or, once today is complete,
+ *  whichever can still use sets. There's no cutoff at the weekly minimum. */
+function activeGroups(plan: SessionPlan): GroupStatus[] {
+  if (!plan.isComplete) return plan.groups.filter((g) => !g.isDone);
+  return plan.groups.filter(
+    (g) =>
+      g.options.length > 0 &&
+      g.weekSets < GOALS[plan.goal].group.max &&
+      g.todaySets < MAX_GROUP_SETS_PER_SESSION
+  );
+}
+
+/** Sets to do of this exercise now. Large or multi-section muscles spread
+ *  their sets over several exercises; a small single muscle (side delts,
+ *  calves) gets them all in one, so nobody walks to a station for two. */
+function setsToDo(exercise: Exercise, logged: LoggedExercise[], plan: SessionPlan, active: GroupStatus[]): number {
+  const needs = active
+    .filter((g) => g.options.includes(exercise))
+    .map((g) => {
+      const { large, muscles } = MUSCLE_GROUPS[g.group];
+      const need = Math.round(g.todayTarget - g.todaySets);
+      if (large || muscles.length > 1) return need === 5 || need === 6 ? 3 : Math.min(4, need);
+      return Math.min(exercise.type === 'compound' ? 4 : MAX_SETS_PER_EXERCISE, need);
+    });
+  const already = logged.filter((l) => l.exerciseId === exercise.id).reduce((sum, l) => sum + setsOf(l), 0);
+  if (already > 0) return Math.max(1, Math.min(MAX_SETS_PER_EXERCISE - already, ...needs));
+  return Math.max(GOALS[plan.goal].minSetsPerExercise, ...needs);
 }
 
 function scoreExercise(
   exercise: Exercise,
   options: RecommenderOptions,
-  underCoveredMap: Map<
-    Muscle,
-    { coverageScore: number; threshold: number; gap: number }
-  >,
-  weeklyVolume: Map<Muscle, number>
+  plan: SessionPlan,
+  active: GroupStatus[]
 ): ScoredExercise {
   let score = 0;
   const reasons: string[] = [];
-  const fillsMuscles: Muscle[] = [];
-  // Non-target primary muscles this exercise hits — used for honest
-  // messaging on compound exercises that bring "bonus" stimulus to
-  // muscles outside the user's stated target.
-  const nonTargetPrimaries: Muscle[] = [];
-  const targetRegionSet = new Set(options.targetRegions);
+  const levels = groupLevels(exercise);
+  const position = options.logged.length;
+  const compound = exercise.type === 'compound';
+  const sets = setsToDo(exercise, options.logged, plan, active);
+  const trained = active.filter((g) => levels.get(g.group) === 'primary' || levels.get(g.group) === 'secondary');
+  const direct = trained.filter((g) => levels.get(g.group) === 'primary');
+  const trainsLarge = direct.some((g) => MUSCLE_GROUPS[g.group].large);
 
-  // 1. GAP-FILLING — scaled by weekly status when available.
-  //
-  // KEY INSIGHT: if a muscle is "ahead" on the WEEK already, we
-  // shouldn't enthusiastically recommend exercises to fill its
-  // session-coverage gap. The user already trained it earlier this
-  // week. Conversely, "behind" muscles get an even stronger pull.
-  //
-  // Scaling factors:
-  //   behind on week  → 1.0× (full weight)
-  //   on track        → 1.0× (full weight)
-  //   ahead on week   → 0.5× (dampened — prefer different muscles)
-  //
-  // Without weekly data (new user, first week), no scaling applied.
-  const gapFillsByMuscle: Array<{ muscle: Muscle; contribution: number }> = [];
-  for (const activation of exercise.activations) {
-    // Track non-target primary movers for messaging.
-    // (We don't include rear delts here when shoulders is in target,
-    // because rear delts IS in shoulders region — it'd be a target.)
-    if (
-      activation.level === 'primary' &&
-      !targetRegionSet.has(MUSCLE_REGION[activation.muscle])
-    ) {
-      nonTargetPrimaries.push(activation.muscle);
+  // 1. SET VALUE — a muscle at 4 weekly sets gains more from the next few
+  // than one at 12, with no cutoff in between.
+  for (const g of trained) {
+    const gain = growthValue(g.weekSets + COMPARE_SETS) - growthValue(g.weekSets);
+    score += gain * SET_CREDIT[levels.get(g.group)!] * SET_VALUE_WEIGHT;
+  }
+  for (const g of direct) if (g.bestActivation !== 'primary') score += FIRST_DIRECT_BONUS;
+  if (trained.length > 0) {
+    const { min, max } = GOALS[plan.goal].group;
+    const relevance = (g: GroupStatus) => Number(g.group === options.focus) * 2 + Number(direct.includes(g));
+    const counts = [...trained]
+      .sort((a, b) => relevance(b) - relevance(a))
+      .slice(0, 2)
+      .map((g) => `${MUSCLE_GROUPS[g.group].label} ${g.weekSets}`);
+    reasons.push(`${counts.join(', ')} of ${min}–${max} sets this week`);
+  }
+
+  // 2. SECTION STEER — spread a group's sets across its angles.
+  for (const g of direct) {
+    if (g.isolate) {
+      reasons.push(`Trains the ${MUSCLE_LABEL[g.isolate]} directly, which presses barely grow`);
+      continue;
     }
-
-    const underCov = underCoveredMap.get(activation.muscle);
-    if (!underCov) continue;
-
-    let weeklyScale = 1.0;
-    if (weeklyVolume.size > 0) {
-      const sets = weeklyVolume.get(activation.muscle) ?? 0;
-      const wkStatus = weeklyStatusFor(sets);
-      if (wkStatus === 'ahead') weeklyScale = 0.5;
-    }
-
-    // The direct-work bump (coverage.ts) exists to demand a PRIMARY hit,
-    // so only a primary activation is paid for that part of the gap. A
-    // secondary hit on an untouched muscle earns the base gap only.
-    const gap =
-      activation.level === 'primary'
-        ? underCov.gap
-        : Math.max(0, underCov.threshold - underCov.coverageScore);
-    const contribution =
-      gap *
-      ACTIVATION_WEIGHT[activation.level] *
-      GAP_FILL_WEIGHT *
-      weeklyScale *
-      (ACCESSORY_MUSCLES.has(activation.muscle) ? ACCESSORY_GAP_SCALE : 1) *
-      0.1;
-    if (contribution > 0) {
-      score += contribution;
-      gapFillsByMuscle.push({ muscle: activation.muscle, contribution });
-      if (activation.level !== 'tertiary') fillsMuscles.push(activation.muscle);
+    const { muscles } = MUSCLE_GROUPS[g.group];
+    const aimedAt = muscles.filter((m) => isPrimaryOn(exercise, m));
+    const setsFor = (m: Muscle) => plan.weekSectionSets.get(m) ?? 0;
+    const most = Math.max(...muscles.map(setsFor));
+    const behind = aimedAt
+      .filter((m) => !MINOR_SECTIONS.has(m))
+      .sort((a, b) => setsFor(a) - setsFor(b))[0];
+    if (!behind) {
+      score -= MINOR_SECTION_PENALTY;
+    } else if (setsFor(behind) < most) {
+      score += SECTION_STEER_BONUS * (1 - setsFor(behind) / most);
+      reasons.push(`Shifts work to ${MUSCLE_LABEL[behind]}, which has had less this week`);
     }
   }
 
-  // 2. OVERLAP PENALTY
-  for (const activation of exercise.activations) {
-    if (activation.level === 'tertiary') continue;
-    const currentScore = muscleCoverageScore(activation.muscle, options.logged);
-    if (currentScore >= thresholdFor(activation.muscle)) {
-      score -= ACTIVATION_WEIGHT[activation.level] * OVERLAP_PENALTY * 0.1;
-    }
-  }
-
-  // 3. WEEKLY VOLUME BIAS — fixed bonuses/penalties on top of the
-  // already-scaled gap-fill from step 1.
-  let weeklyReason: string | null = null;
-  let weeklyAheadMuscle: string | null = null;
-  if (weeklyVolume.size > 0) {
-    for (const activation of exercise.activations) {
-      if (activation.level === 'tertiary') continue;
-      // Off-target muscles don't earn a "behind this week" bonus: it
-      // cancelled the collateral penalty and produced reasons like
-      // "Forearms is behind" for an RDL on leg day.
-      if (!targetRegionSet.has(MUSCLE_REGION[activation.muscle])) continue;
-      const sets = weeklyVolume.get(activation.muscle) ?? 0;
-      const status = weeklyStatusFor(sets);
-      const weight = activation.level === 'primary' ? 1 : 0.5;
-      if (status === 'behind') {
-        score += WEEKLY_BEHIND_BONUS * weight;
-        if (!weeklyReason && activation.level === 'primary') {
-          weeklyReason =
-            `${MUSCLE_LABEL[activation.muscle]} is behind on weekly volume ` +
-            `(${Math.round(sets)} of ${WEEKLY_VOLUME_FLOOR_SETS}+ sets)`;
-        }
-      } else if (status === 'ahead') {
-        score -= WEEKLY_AHEAD_PENALTY * weight;
-        if (!weeklyAheadMuscle && activation.level === 'primary') {
-          weeklyAheadMuscle = MUSCLE_LABEL[activation.muscle];
-        }
-      }
-    }
+  // 3. SEQUENCING — heavy and complex while fresh.
+  if (compound && (position === 0 || (position === 1 && trainsLarge))) {
+    score += EARLY_COMPOUND_BONUS;
+    reasons.push("Compound lift — best done early while you're fresh");
+  } else if (compound && exercise.difficulty === 'advanced') {
+    score -= LATE_ADVANCED_COMPOUND_PENALTY;
   }
 
   // 4. PATTERN DIVERSITY
-  const loggedPatterns = new Set<MovementPattern>();
-  for (const log of options.logged) {
-    const ex = getExercise(log.exerciseId);
-    if (ex) loggedPatterns.add(ex.pattern);
-  }
-  const isNewPattern =
-    !loggedPatterns.has(exercise.pattern) && exercise.pattern !== 'isolation';
-  if (isNewPattern && options.logged.length >= 1) {
+  const donePatterns = new Set(options.logged.map((l) => getExercise(l.exerciseId)?.pattern));
+  if (trainsLarge && position > 0 && exercise.pattern !== 'isolation' && !donePatterns.has(exercise.pattern)) {
     score += NEW_PATTERN_BONUS;
     reasons.push(
       `Different movement pattern (${humanPattern(exercise.pattern)}) than what you've done today`
     );
   }
 
-  // 5. SEQUENCING — compounds early, isolations late.
-  // Penalty for advanced compounds STARTING AT THE 3rd EXERCISE
-  // (logged.length >= 2). Per user direction: deadlifts as the 3rd
-  // exercise is wrong; we discourage from there.
-  const sessionPosition = options.logged.length;
-  if (sessionPosition <= 1 && exercise.type === 'compound') {
-    // First 1-2 exercises: bonus for compounds (fresh, do the heavy stuff)
-    score += SEQUENCING_BONUS;
-  } else if (sessionPosition >= 3 && exercise.type === 'isolation') {
-    score += SEQUENCING_BONUS;
-  } else if (sessionPosition >= 2 && exercise.type === 'compound') {
-    // Erectors as a PRIMARY mover = heavy spinal loading (deadlift, rack
-    // pull). Do it fresh or not at all, same as the advanced lifts.
-    const loadsSpine = exercise.activations.some(
-      (x) => x.muscle === 'erectors' && x.level === 'primary'
-    );
-    if (exercise.difficulty === 'advanced' || loadsSpine) {
-      // Deadlift / rack pull / back squat / front squat as the 3rd+ exercise: bad.
-      score -= LATE_ADVANCED_COMPOUND_PENALTY;
-    } else {
-      score -= SEQUENCING_BONUS * 0.5;
-    }
+  // 5. OFF-TARGET COST
+  for (const [group, level] of levels) {
+    if (level === 'primary' && !plan.groups.some((g) => g.group === group)) score -= OFF_TARGET_PENALTY;
   }
 
-  // 5b. LARGE BEFORE SMALL — while a targeted large mover (chest, lats,
-  // quads, glutes, hamstrings) still has a gap, exercises whose primary
-  // movers are all smaller muscles are deferred: sorted below every
-  // exercise that trains a large mover (a tier, not a weight, so no gap
-  // size can override it). recommendForMuscle ignores it: an explicit
-  // muscle tap overrides the default order.
-  const largeGapOpen = [...underCoveredMap.keys()].some((m) => LARGE_MOVERS.has(m));
-  const deferred =
-    largeGapOpen &&
-    !exercise.activations.some((a) => a.level === 'primary' && LARGE_MOVERS.has(a.muscle));
-
-  // 6. WRONG-REGION COMPOUND penalty.
-  // If this is a compound and most of its PRIMARY movers are outside
-  // the user's target regions, that's a sign the exercise drags in
-  // fatigue from a region they didn't ask to train. Better choice:
-  // an isolation that surgically hits the under-covered muscle.
-  //
-  // Example: bent-over row on chest+shoulders+triceps day. Its
-  // primaries (lats, mid traps, rhomboids) are all back muscles,
-  // none in target. Just because it tickles rear delts as a
-  // secondary doesn't justify a back exercise on push day —
-  // a face pull does the job without the bonus back fatigue.
-  if (exercise.type === 'compound') {
-    const primaries = exercise.activations.filter((a) => a.level === 'primary');
-    if (primaries.length > 0) {
-      const inTargetCount = primaries.filter((a) =>
-        targetRegionSet.has(MUSCLE_REGION[a.muscle])
-      ).length;
-      const inTargetShare = inTargetCount / primaries.length;
-      // `<= 0.5` so an exercise split evenly between target and off-target
-      // primaries is still penalized — e.g. upright row (side delts in-target,
-      // upper traps out) sat at exactly 0.5 and used to escape entirely.
-      if (inTargetShare <= 0.5) {
-        // Penalty scales with the mismatch — totally out-of-region
-        // (0% match) gets full penalty; 33% match gets 2/3 of it.
-        const penalty = WRONG_REGION_COMPOUND_PENALTY * (1 - inTargetShare);
-        score -= penalty;
-      }
-    }
-  }
-
-  // 7. COLLATERAL OFF-TARGET penalty — graded fatigue cost for every
-  // primary/secondary mover outside the target regions. This is what stops
-  // a multi-muscle lift that drags in untargeted regions from outranking a
-  // surgical isolation that fills the same gap.
-  for (const activation of exercise.activations) {
-    if (activation.level === 'tertiary') continue;
-    if (!targetRegionSet.has(MUSCLE_REGION[activation.muscle])) {
-      score -= ACTIVATION_WEIGHT[activation.level] * COLLATERAL_OFF_TARGET_PENALTY;
-    }
-  }
-
-  // DIFFICULTY ADJUSTMENT for intermediate users
-  if (
-    options.experienceLevel === 'intermediate' &&
-    exercise.difficulty === 'advanced'
-  ) {
-    score -= DIFFICULTY_PENALTY * 0.5;
-  }
-
-  // RECENT REPEAT — penalize exercises already done this week.
-  // Encourages variety mid-week even when a muscle group could use
-  // more volume. The penalty is fixed (not scaled by repeat count)
-  // because once you've done it this week, the second time has the
-  // same "you already did this" signal as the third.
-  let didThisWeek = false;
-  if (options.weekLogged) {
-    didThisWeek = options.weekLogged.some((l) => l.exerciseId === exercise.id);
-    if (didThisWeek) {
-      score -= RECENT_REPEAT_PENALTY;
-    }
-  }
-
-  // BUILD REASONING
-  if (gapFillsByMuscle.length > 0) {
-    gapFillsByMuscle.sort((a, b) => b.contribution - a.contribution);
-    const top = gapFillsByMuscle.slice(0, 2);
-    const labels = top.map((g) => MUSCLE_LABEL[g.muscle]).join(' and ');
-    if (top.length === 1) {
-      // Single gap-fill — but if the exercise also hits non-target
-      // primaries, mention them so the user understands it's a
-      // compound, not a single-target movement.
-      if (nonTargetPrimaries.length >= 2) {
-        const otherLabels = nonTargetPrimaries
-          .slice(0, 2)
-          .map((m) => MUSCLE_LABEL[m])
-          .join(', ');
-        reasons.unshift(
-          `Hits ${labels} (your gap), plus ${otherLabels} as bonus volume`
-        );
-      } else {
-        reasons.unshift(`Hits ${labels}, which your current exercises miss`);
-      }
-    } else {
-      reasons.unshift(`Targets ${labels} — both under-trained so far`);
-    }
-  }
-  if (weeklyReason) reasons.push(weeklyReason);
-  if (weeklyAheadMuscle) {
-    reasons.push(
-      `Note: ${weeklyAheadMuscle} is at high weekly volume already — keep this one lighter`
-    );
-  }
-  if (sessionPosition <= 1 && exercise.type === 'compound') {
-    reasons.push("Compound lift — best done early while you're fresh");
-  } else if (sessionPosition >= 3 && exercise.type === 'isolation') {
-    reasons.push('Isolation work — good fit late in the session');
-  }
-  if (didThisWeek) {
+  // 6. VARIETY
+  if (options.logged.some((l) => l.exerciseId === exercise.id)) {
+    const unfinished = direct.find((g) => !g.isDone);
+    const toFinish = unfinished ? ` to finish ${MUSCLE_GROUPS[unfinished.group].label.toLowerCase()} for today` : '';
+    reasons.unshift(`${sets} more ${sets === 1 ? 'set' : 'sets'} of this${toFinish}`);
+  } else if (options.weekLogged?.some((l) => l.exerciseId === exercise.id)) {
+    score -= RECENT_REPEAT_PENALTY;
     reasons.push('Note: you already did this exercise this week — variety helps');
   }
+
   if (exercise.notes) reasons.push(exercise.notes);
 
-  return { exercise, score, reasons: reasons.slice(0, 3), fillsMuscles, deferred };
+  return {
+    exercise,
+    score,
+    reasons: reasons.slice(0, 3),
+    fillsMuscles: exercise.activations
+      .filter((a) => a.level !== 'tertiary' && trained.some((g) => g.group === GROUP_OF[a.muscle]))
+      .map((a) => a.muscle),
+    sets,
+    trainsLarge,
+  };
 }
 
 function humanPattern(p: MovementPattern): string {
@@ -553,150 +380,108 @@ function dedupeVariants(
 // MAIN ENTRY POINT
 // ============================================================
 
-export function recommend(
-  options: RecommenderOptions
+/** Dedupe a ranked list and turn it into what the UI shows. */
+function toRecommendations(
+  ranked: ScoredExercise[],
+  limit: number,
+  fullMatchScore: number
 ): ExerciseRecommendation[] {
-  const limit = options.limit ?? 5;
-
-  const underCovered = findUnderCoveredMuscles(
-    options.targetRegions,
-    options.logged
-  );
-  if (underCovered.length === 0 && options.logged.length > 0) return [];
-
-  const underCoveredMap = new Map(
-    underCovered.map((m) => [
-      m.muscle,
-      {
-        coverageScore: m.coverageScore,
-        threshold: m.threshold,
-        gap: m.gap,
-      },
-    ])
-  );
-
-  const weeklyVolume = options.weekLogged
-    ? computeWeeklyVolume(options.weekLogged)
-    : new Map<Muscle, number>();
-
-  const candidates = filterCandidates(options);
-  const allScored = candidates
-    .map((ex) => scoreExercise(ex, options, underCoveredMap, weeklyVolume))
-    .filter((s) => s.score > 0)
-    .sort((a, b) => Number(a.deferred) - Number(b.deferred) || b.score - a.score);
-
-  // Deduplicate variants — produces up to `limit` distinct concepts
-  // with related exercises stashed as variants/alternatives.
-  const deduped = dedupeVariants(allScored, limit);
-
-  // Normalize scores for display. Denominator = max(top raw score, an
-  // ABSOLUTE reference). When there's a genuinely strong option, scores read
-  // relative to it (best ≈ 100). When the whole field is weak, the absolute
-  // reference takes over so the best-of-a-bad-bunch doesn't falsely show 100.
-  const maxRawScore = allScored.length > 0 ? allScored[0].score : 1;
-  const denom = Math.max(maxRawScore, ABSOLUTE_FULL_MATCH_SCORE);
-
-  return deduped.map((s) => {
-    const matchScore = Math.min(100, Math.round((s.score / denom) * 100));
-    return {
-      exercise: s.exercise,
-      score: s.score,
-      matchScore,
-      matchTier: tierFor(matchScore),
-      reasons: s.reasons,
-      fillsMuscles: s.fillsMuscles,
-      // Variant alternatives, ordered by their original score (best first).
-      // These plus the static `exercise.alternativeIds` give the user
-      // multiple swap-out options.
-      variantIds: s.variantIds,
-    };
+  const reference = Math.max(fullMatchScore, ranked[0]?.score ?? 0, 1);
+  let matchScore = 100;
+  return dedupeVariants(ranked, limit).map(({ exercise, score, sets, reasons, fillsMuscles, variantIds }) => {
+    // Never higher than the one above it: large muscles come first even
+    // when a small one scores more.
+    matchScore = Math.max(1, Math.min(matchScore, Math.round((score / reference) * 100)));
+    return { exercise, score, matchScore, matchTier: tierFor(matchScore), sets, reasons, fillsMuscles, variantIds };
   });
 }
 
-/**
- * Get exercises that PRIMARILY hit a specific muscle, ranked by:
- *   1. activation level for that muscle (primary > secondary)
- *   2. session-fit score from the same recommender pipeline
- *
- * Use case: user clicks a cold muscle on the body map and wants to
- * see what exercises target it. We surface top exercises for THAT
- * muscle, but still scored against the user's session context, so
- * "barbell row" doesn't show on a chest day click even if it hits
- * the muscle in question.
- *
- * Returns up to `limit` exercises, deduped by variants.
- */
-export function recommendForMuscle(
-  muscle: Muscle,
-  options: RecommenderOptions
-): ExerciseRecommendation[] {
+/** Main lifts aren't scored: on a strength goal they're simply first. */
+function recommendLift({ lift, exercises, sets, todaySets, weekSets }: OpenLift): ExerciseRecommendation {
+  const [exercise, ...others] = exercises;
+  const { min, max } = GOALS.strength.mainLift!;
+  return {
+    exercise,
+    score: FULL_MATCH_SCORE,
+    matchScore: 100,
+    matchTier: 'strong',
+    sets,
+    reasons: [
+      ...(todaySets > 0 ? [`${sets} more sets of this for today`] : []),
+      `${MAIN_LIFTS[lift].label}: ${weekSets} of ${min}–${max} main-lift sets this week`,
+      suggestedSchemeFor(exercise, 'strength').effort,
+      ...(exercise.notes ? [exercise.notes] : []),
+    ].slice(0, 3),
+    fillsMuscles: exercise.activations.filter((a) => a.level === 'primary').map((a) => a.muscle),
+    variantIds: others.map((ex) => ex.id),
+  };
+}
+
+const asLog = (rec: ExerciseRecommendation, i: number): LoggedExercise => ({
+  id: `planned_${i}`,
+  sessionId: 'planned',
+  exerciseId: rec.exercise.id,
+  loggedAt: i,
+  sets: rec.sets,
+});
+
+/** What to do next, best first. Once today is complete: optional extras. */
+export function recommend(options: RecommenderOptions): ExerciseRecommendation[] {
   const limit = options.limit ?? 5;
-
-  const underCovered = findUnderCoveredMuscles(
-    options.targetRegions,
-    options.logged
+  const lifts = planSession(options).openLifts.map(recommendLift).slice(0, limit);
+  // Everything after the main lifts is ranked as if those were done.
+  const afterLifts = { ...options, logged: [...options.logged, ...lifts.map(asLog)] };
+  const plan = planSession(afterLifts);
+  const active = activeGroups(plan);
+  const scored = [...new Set(active.flatMap((g) => g.options))].map((ex) =>
+    scoreExercise(ex, afterLifts, plan, active)
   );
-  const underCoveredMap = new Map(
-    underCovered.map((m) => [
-      m.muscle,
-      { coverageScore: m.coverageScore, threshold: m.threshold, gap: m.gap },
-    ])
+  // While work is open, large before small is a rule, not a weight, and
+  // nothing is cut for a low score, so a session can't dead-end. Extras are
+  // optional, so they only come up if they're new and worth doing.
+  const ranked = plan.isComplete
+    ? scored
+        .filter((s) => s.score >= MIN_EXTRA_SCORE && isNewMovement(s.exercise, afterLifts.logged))
+        .sort((a, b) => b.score - a.score)
+    : scored.sort((a, b) => Number(b.trainsLarge) - Number(a.trainsLarge) || b.score - a.score);
+  const isOptional = plan.isComplete || lifts.length > 0;
+  return [...lifts, ...toRecommendations(ranked, limit - lifts.length, isOptional ? FULL_MATCH_SCORE : 0)];
+}
+
+/** Exercises for the muscle group the user tapped: ones that train it
+ *  directly, then ones that assist. Works for groups that are done or not
+ *  on today's list, because an explicit tap wins. */
+export function recommendForMuscle(muscle: Muscle, options: RecommenderOptions): ExerciseRecommendation[] {
+  const limit = options.limit ?? 5;
+  const focused = { ...options, focus: GROUP_OF[muscle] };
+  const plan = planSession(focused);
+  const tapped = plan.groups.find((g) => g.group === focused.focus)!;
+  const active = [tapped, ...activeGroups(plan).filter((g) => g !== tapped)];
+  const levelOn = (ex: Exercise) => groupLevels(ex).get(tapped.group);
+
+  const openLifts = plan.openLifts.filter((l) => levelOn(l.exercises[0]) === 'primary');
+  const isOpenLift = (ex: Exercise) => openLifts.some((l) => l.exercises.includes(ex));
+  const assisting = [...new Set(active.flatMap((g) => g.options))].filter((ex) => levelOn(ex) === 'secondary');
+  const ranked = [tapped.options, assisting].flatMap((exercises) =>
+    exercises
+      .filter((ex) => !isOpenLift(ex))
+      .map((ex) => scoreExercise(ex, focused, plan, active))
+      .sort((a, b) => b.score - a.score)
   );
-  const weeklyVolume = options.weekLogged
-    ? computeWeeklyVolume(options.weekLogged)
-    : new Map<Muscle, number>();
+  const lifts = openLifts.map(recommendLift).slice(0, limit);
+  const isOptional = tapped.isDone || lifts.length > 0;
+  return [...lifts, ...toRecommendations(ranked, limit - lifts.length, isOptional ? FULL_MATCH_SCORE : 0)];
+}
 
-  // Filter to exercises that hit this muscle at primary or secondary
-  // level. Tertiary doesn't count — the user wants to TRAIN this
-  // muscle, not just have it touched in passing.
-  const availableSet = new Set(options.available);
-  const candidates = EXERCISES.filter((ex) => {
-    if (alreadyCovered(ex, options.logged)) return false;
-    for (const req of ex.equipment) if (!availableSet.has(req)) return false;
-    if (
-      options.experienceLevel === 'beginner' &&
-      ex.difficulty === 'advanced'
-    ) {
-      return false;
-    }
-    const hits = ex.activations.find((a) => a.muscle === muscle);
-    return hits !== undefined && hits.level !== 'tertiary';
-  });
-
-  // Score each exercise. Boost primary-target hitters; standard score
-  // covers session fit (sequencing, fatigue, weekly volume).
-  const scored = candidates.map((ex) => {
-    const base = scoreExercise(ex, options, underCoveredMap, weeklyVolume);
-    const hit = ex.activations.find((a) => a.muscle === muscle);
-    // Primary hit gets a flat bonus; secondary gets less. The bonus
-    // is large enough that primary-target exercises always rank above
-    // secondary-target ones, which is what the user expects.
-    const targetBonus =
-      hit?.level === 'primary' ? 10 : hit?.level === 'secondary' ? 4 : 0;
-    return { ...base, score: base.score + targetBonus };
-  });
-
-  // Filter out negative scores (the wrong-region penalty might still
-  // disqualify something) but keep low-positive scores that are good
-  // for the focused muscle.
-  const ranked = scored
-    .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score);
-
-  const deduped = dedupeVariants(ranked, limit);
-  const maxRawScore = ranked.length > 0 ? ranked[0].score : 1;
-  const denom = Math.max(maxRawScore, ABSOLUTE_FULL_MATCH_SCORE);
-
-  return deduped.map((s) => {
-    const matchScore = Math.min(100, Math.round((s.score / denom) * 100));
-    return {
-      exercise: s.exercise,
-      score: s.score,
-      matchScore,
-      matchTier: tierFor(matchScore),
-      reasons: s.reasons,
-      fillsMuscles: s.fillsMuscles,
-      variantIds: s.variantIds,
-    };
-  });
+/** The session the app would build from here: its top pick, again and
+ *  again, until today is complete. */
+export function previewSession(options: PlanOptions): LoggedExercise[] {
+  const planned: LoggedExercise[] = [];
+  for (;;) {
+    const now = { ...options, logged: [...options.logged, ...planned] };
+    if (planSession(now).isComplete) return planned;
+    const [next] = recommend({ ...now, limit: 1 });
+    if (!next) return planned;
+    planned.push(asLog(next, planned.length));
+  }
 }

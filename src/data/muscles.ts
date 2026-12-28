@@ -51,12 +51,6 @@ export const MUSCLE_REGION: Record<Muscle, MuscleRegion> = {
   transverse_abdominis: 'core',
 };
 
-export function musclesInRegion(region: MuscleRegion): Muscle[] {
-  return (Object.keys(MUSCLE_REGION) as Muscle[]).filter(
-    (m) => MUSCLE_REGION[m] === region
-  );
-}
-
 /**
  * Human-readable labels. Kept here (not on the Muscle union) because
  * we want display strings separated from data identifiers — the

@@ -72,7 +72,7 @@ export function CoverageView({
       region: r.region,
       bestActivation: r.bestActivation,
       coverageScore: r.coverageScore,
-      threshold: r.threshold,
+      threshold: r.threshold ?? 0,
       isWellCovered: r.isWellCovered,
       isInTarget: true,
     }));
