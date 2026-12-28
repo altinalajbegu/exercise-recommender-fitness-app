@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   ALL_GROUPS,
   ALL_MAIN_LIFTS,
+  extraGroups,
   GOALS,
   growthValue,
   MAIN_LIFTS,
@@ -25,9 +26,13 @@ describe('muscle groups', () => {
     }
   });
 
-  it('gives front delts a target only when chest isn’t trained that day', () => {
+  it('gives front delts a target only when chest isn’t trained that day, and an extra when it is', () => {
     expect(targetGroups(['shoulders'])).toEqual(['side_delts', 'rear_delts', 'front_delts']);
+    expect(extraGroups(['shoulders'], 'growth')).toEqual([]);
     expect(targetGroups(['chest', 'shoulders'])).toEqual(['chest', 'side_delts', 'rear_delts']);
+    expect(extraGroups(['chest', 'shoulders'], 'growth')).toEqual(['front_delts']);
+    expect(extraGroups(['chest', 'shoulders'], 'strength')).toEqual([]); // a main lift there
+    expect(extraGroups(['chest'], 'growth')).toEqual([]);
   });
 
   it('still plans a day picked only for muscles without a target', () => {

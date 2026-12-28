@@ -138,7 +138,7 @@ interface ScoredExercise {
  *  whichever can still use sets. There's no cutoff at the weekly minimum. */
 function activeGroups(plan: SessionPlan): GroupStatus[] {
   if (!plan.isComplete) return plan.groups.filter((g) => !g.isDone);
-  return plan.groups.filter(
+  return [...plan.groups, ...plan.extras].filter(
     (g) =>
       g.options.length > 0 &&
       g.weekSets < GOALS[plan.goal].group.max &&
@@ -175,8 +175,12 @@ function scoreExercise(
   const position = options.logged.length;
   const compound = exercise.type === 'compound';
   const sets = setsToDo(exercise, options.logged, plan, active);
-  const trained = active.filter((g) => levels.get(g.group) === 'primary' || levels.get(g.group) === 'secondary');
-  const direct = trained.filter((g) => levels.get(g.group) === 'primary');
+  const direct = active.filter((g) => levels.get(g.group) === 'primary');
+  // A muscle that only gets an extra doesn't make other work worth more:
+  // front delts put an overhead press on the list, not every other press.
+  const trained = active.filter(
+    (g) => direct.includes(g) || (levels.get(g.group) === 'secondary' && !plan.extras.includes(g))
+  );
   const trainsLarge = direct.some((g) => MUSCLE_GROUPS[g.group].large);
 
   // 1. SET VALUE — a muscle at 4 weekly sets gains more from the next few
@@ -236,7 +240,8 @@ function scoreExercise(
 
   // 5. OFF-TARGET COST
   for (const [group, level] of levels) {
-    if (level === 'primary' && !plan.groups.some((g) => g.group === group)) score -= OFF_TARGET_PENALTY;
+    const isWanted = [...plan.groups, ...active].some((g) => g.group === group);
+    if (level === 'primary' && !isWanted) score -= OFF_TARGET_PENALTY;
   }
 
   // 6. VARIETY

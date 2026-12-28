@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { sessionCoverage } from './coverage';
 import { GYM_SETUPS } from './equipment';
-import { GOALS, targetGroups } from './goals';
+import { GOALS, mainLiftOf, targetGroups } from './goals';
 import { previewSession, recommend, recommendForMuscle } from './recommender';
 import { defaultRepsFor, repsToLog, suggestedSchemeFor } from './schemes';
 import { isNewMovement, planSession, type PlanOptions } from './sessionPlan';
@@ -191,6 +191,35 @@ describe('every session can reach "Session complete"', () => {
     const weekLogged = [log('barbell_bench_press', GOALS.growth.group.max, 'monday')];
     const chestOnly = recommend({ ...o, targetRegions: ['chest'], logged: [log('incline_barbell_press')], weekLogged });
     expect(chestOnly).toEqual([]);
+  });
+
+  it.each(Object.keys(GYM_SETUPS) as GymSetup[])('a growth push day ends with an overhead press as an extra: %s', (gym) => {
+    const o = options(PUSH, { available: GYM_SETUPS[gym].equipment });
+    const frontDeltWork = (exerciseIds: string[]) =>
+      exerciseIds.filter((id) => getExercise(id)!.activations.some((a) => a.muscle === 'front_delts' && a.level === 'primary'));
+
+    const logged = previewSession(o);
+    expect(frontDeltWork(logged.map((l) => l.exerciseId))).toEqual([]); // not required
+
+    const extras = recommend({ ...o, logged, limit: 3 });
+    expect(mainLiftOf(extras[0].exercise.id)).toBe('overhead');
+    expect(frontDeltWork(extras.map((r) => r.exercise.id))).toHaveLength(1);
+
+    const pressed = { ...o, logged: [...logged, log(extras[0].exercise.id, extras[0].sets)] };
+    expect(planSession(pressed).isComplete).toBe(true);
+    expect(frontDeltWork(ids(pressed))).toEqual([]); // once is enough
+
+    // It comes back on the week's second push day, even with a single version.
+    const again = { ...o, weekLogged: pressed.logged.map((l) => ({ ...l, id: `mon_${l.id}`, sessionId: 'monday' })) };
+    const nextExtras = recommend({ ...again, logged: previewSession(again), limit: 3 });
+    expect(frontDeltWork(nextExtras.map((r) => r.exercise.id))).toHaveLength(1);
+  });
+
+  it('the overhead press extra doesn’t move other presses up the list', () => {
+    const o = options([...PUSH, ...PULL]);
+    const [press, next] = ids({ ...o, logged: previewSession(o) });
+    expect(mainLiftOf(press)).toBe('overhead');
+    expect(getExercise(next)!.pattern).toBe('horizontal_pull');
   });
 });
 

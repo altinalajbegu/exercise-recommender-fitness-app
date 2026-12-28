@@ -508,6 +508,7 @@ export const EXERCISES: Exercise[] = [
     ],
     equipment: ['barbell'],
     alternativeIds: ['seated_dumbbell_press', 'machine_shoulder_press'],
+    notes: 'Also works the side delts, which bench barely does.',
   },
   {
     id: 'seated_dumbbell_press',
@@ -525,6 +526,7 @@ export const EXERCISES: Exercise[] = [
     ],
     equipment: ['dumbbell', 'bench_incline'],
     alternativeIds: ['overhead_press', 'machine_shoulder_press'],
+    notes: 'Also works the side delts, which bench barely does.',
   },
   {
     id: 'machine_shoulder_press',
@@ -542,6 +544,7 @@ export const EXERCISES: Exercise[] = [
     ],
     equipment: ['machine'],
     alternativeIds: ['seated_dumbbell_press', 'overhead_press'],
+    notes: 'Also works the side delts, which bench barely does.',
   },
   {
     id: 'dumbbell_lateral_raise',
