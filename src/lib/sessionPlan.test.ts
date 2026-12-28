@@ -147,7 +147,7 @@ describe('targets are per muscle group', () => {
     const logged = previewSession(o);
     const calves = logged.filter((l) => getExercise(l.exerciseId)!.activations.some((a) => a.muscle === 'calves' && a.level === 'primary'));
     expect(calves.map((l) => l.sets)).toEqual([5]);
-    for (const g of planSession({ ...o, logged }).groups) expect(g.todayTarget - g.todaySets, g.group).toBeLessThan(1);
+    for (const g of planSession({ ...o, logged }).groups) expect(g.todaySets, g.group).toBeGreaterThanOrEqual(g.todayTarget);
   });
 
   it('the muscle list and body map show the same numbers', () => {
