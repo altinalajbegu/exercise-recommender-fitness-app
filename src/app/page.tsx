@@ -25,7 +25,7 @@ import {
 import { regionCoverage, globalCoverage } from '@/lib/coverage';
 import { recommend, recommendForMuscle } from '@/lib/recommender';
 import { suggestedSchemeFor, defaultSetsFor, defaultRepsFor } from '@/lib/schemes';
-import { FULL_GYM_EQUIPMENT } from '@/lib/equipment';
+import { GYM_SETUPS } from '@/lib/equipment';
 import { EXERCISES, getExercise } from '@/data/exercises';
 import { REGION_LABEL, MUSCLE_LABEL } from '@/data/muscles';
 import { CoverageView } from '@/components/CoverageView';
@@ -97,7 +97,7 @@ export default function TrainHome() {
     return <WelcomeGate />;
   }
 
-  const { session, todayTargets, logs, weekLogs, split, recentSessions } = data;
+  const { profile, session, todayTargets, logs, weekLogs, split, recentSessions } = data;
 
   if (!session || session.endedAt) {
     return (
@@ -112,7 +112,7 @@ export default function TrainHome() {
     );
   }
 
-  return <ActiveSessionView session={session} logs={logs} weekLogs={weekLogs} />;
+  return <ActiveSessionView session={session} logs={logs} weekLogs={weekLogs} profile={profile} />;
 }
 
 // ============================================================
@@ -125,8 +125,8 @@ function WelcomeGate() {
         Stimulus<span className="text-accent">.</span>
       </h1>
       <p className="text-muted">
-        Train smart and never miss a muscle. Set up your profile to get
-        personalized targets and recommendations.
+        Know what to do next, every set. Tell us where you train and
+        we'll recommend exercises that fill your gaps.
       </p>
       <Link
         href="/onboarding"
@@ -388,10 +388,12 @@ function ActiveSessionView({
   session,
   logs,
   weekLogs,
+  profile,
 }: {
   session: import('@/types').WorkoutSession;
   logs: import('@/types').LoggedExercise[];
   weekLogs: import('@/types').LoggedExercise[];
+  profile: import('@/types').UserProfile;
 }) {
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -426,14 +428,15 @@ function ActiveSessionView({
     const opts = {
       targetRegions: session.targetRegions,
       logged: logs,
-      available: FULL_GYM_EQUIPMENT,
+      available: GYM_SETUPS[profile.gym].equipment,
+      experienceLevel: profile.experience,
       weekLogged: weekLogs,
       limit: 5,
     };
     return focusedMuscle
       ? recommendForMuscle(focusedMuscle, opts)
       : recommend(opts);
-  }, [session.targetRegions, logs, weekLogs, focusedMuscle]);
+  }, [session.targetRegions, logs, weekLogs, focusedMuscle, profile.gym, profile.experience]);
 
   const rankingItems: MuscleRankingItem[] = coverage;
 

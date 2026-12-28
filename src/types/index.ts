@@ -267,96 +267,24 @@ export interface WeeklySplit {
 }
 
 // ============================================================
-// PROFILE (TDEE inputs and goals)
+// PROFILE (training setup)
 // ============================================================
+//
+// Only what the recommender needs. Body stats / calorie goals were
+// removed with nutrition (2026-12). Legacy rows may still carry those
+// fields at runtime; getProfile() passes them through untouched.
 
-export type Sex = 'male' | 'female';
-export type ActivityLevel =
-  | 'sedentary'        // desk job, no exercise          — multiplier 1.2
-  | 'light'            // light exercise 1–3 days/wk     — 1.375
-  | 'moderate'         // moderate exercise 3–5 days/wk  — 1.55
-  | 'very_active'      // hard exercise 6–7 days/wk      — 1.725
-  | 'extremely_active' // physical job + training        — 1.9
+/** Where you train. Maps to an equipment list in lib/equipment.ts. */
+export type GymSetup = 'full_gym' | 'home_gym' | 'dumbbells';
 
-export type Goal = 'cut' | 'maintain' | 'bulk';
+export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced';
 
 export interface UserProfile {
-  // Body
-  sex: Sex;
-  ageYears: number;
-  heightCm: number;
-  weightKg: number;
-  bodyFatPercent?: number;       // optional; used for lean-mass-based protein
-  activityLevel: ActivityLevel;
-
-  // Goals
-  goal: Goal;
-  // Calorie surplus/deficit in kcal/day. Default by goal:
-  //   cut: -500, maintain: 0, bulk: +250
-  // Editable by user — these are starting points, not gospel.
-  calorieAdjustment: number;
-
-  // Macro split. Stored as grams/kg (more stable than %s when weight
-  // changes). Defaults applied at profile creation:
-  //   protein: 2.0 g/kg (~0.91 g/lb) — Morton et al. 2018 ceiling
-  //   fat:     0.8 g/kg
-  //   carbs:   remainder of calorie target
-  proteinPerKg: number;
-  fatPerKg: number;
-
-  // UX
-  units: 'metric' | 'imperial';  // controls display only; storage is metric
-  /** Display name. Optional — falls back to "there" in greetings. */
+  /** Display name. Optional. */
   name?: string;
-
+  gym: GymSetup;
+  experience: ExperienceLevel;
   updatedAt: number;
-}
-
-// ============================================================
-// NUTRITION
-// ============================================================
-
-export type MealCategory = 'breakfast' | 'lunch' | 'dinner' | 'snack';
-
-// A "food" is a reusable item the user has saved. e.g., "6oz chicken
-// breast" with its macros. They can save what they eat repeatedly
-// to avoid re-entering or re-AI-estimating each time.
-export interface Food {
-  id: string;
-  name: string;
-  // Macros for ONE serving as defined by `servingDescription`.
-  servingDescription: string;    // e.g., "1 cup", "100g", "1 medium"
-  caloriesKcal: number;
-  proteinG: number;
-  carbsG: number;
-  fatG: number;
-  // How this food was created — useful for showing "AI estimated"
-  // badges and for letting the user re-estimate if desired.
-  source: 'manual' | 'ai_estimated' | 'demo';
-  createdAt: number;
-}
-
-// A meal entry is "I ate X today." It either references a saved
-// Food (foodId) OR is a one-off entry with macros embedded directly.
-// We don't force everything to be a saved Food because the most
-// common case is "I ate a chipotle bowl, AI tell me macros, log it,
-// never see this exact thing again."
-export interface MealEntry {
-  id: string;
-  date: string;                  // "YYYY-MM-DD" (local)
-  category: MealCategory;
-  description: string;           // free text the user wrote / picked
-  foodId?: string;               // if from saved Foods
-  servings: number;              // multiplier on the food's macros
-  // Embedded macros (computed at log time). We store these directly
-  // even when foodId is set, so editing a Food later doesn't
-  // retroactively change historical logs.
-  caloriesKcal: number;
-  proteinG: number;
-  carbsG: number;
-  fatG: number;
-  source: 'manual' | 'ai_estimated' | 'saved_food' | 'demo';
-  loggedAt: number;
 }
 
 // ============================================================

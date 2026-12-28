@@ -7,14 +7,11 @@ import { motion } from 'motion/react';
 /**
  * BOTTOM TAB BAR — the app's only primary navigation.
  *
- * Three equal, persistent top-level destinations (Apple HIG: 3–5 tabs,
- * always visible, brief labels):
- *   Train (home /)   — today's plan → live session → recent history
- *   Fuel (/nutrition) — calorie ring + macros + meal logging
- *   Profile (/profile) — personal info + split + settings
+ * Two persistent top-level destinations:
+ *   Train (home /)     — today's plan → live session → recent history
+ *   Profile (/profile) — training setup + split + settings
  *
- * 'use client' for usePathname active-state. Stage 2 adds motion
- * press-states; Stage 1 keeps lightweight CSS transitions.
+ * (Fuel/nutrition was cut 2026-12; see src/_archive/nutrition.)
  */
 
 type Tab = {
@@ -25,20 +22,7 @@ type Tab = {
   icon: (active: boolean) => React.ReactNode;
 };
 
-// Order matters: Train sits in the MIDDLE — it's the focus. Fuel and
-// Profile flank it as secondary destinations.
 const TABS: Tab[] = [
-  {
-    href: '/nutrition',
-    label: 'Fuel',
-    match: (p) => p.startsWith('/nutrition'),
-    icon: (active) => (
-      <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={active ? 2.4 : 2} strokeLinecap="round" strokeLinejoin="round">
-        {/* flame */}
-        <path d="M12 3c1.5 3 4.5 4.2 4.5 8a4.5 4.5 0 0 1-9 0c0-1.6.7-2.7 1.4-3.6.5 1 1.1 1.4 1.6 1.4 0-2.4-.5-4.3.5-5.8Z" />
-      </svg>
-    ),
-  },
   {
     href: '/',
     label: 'Train',

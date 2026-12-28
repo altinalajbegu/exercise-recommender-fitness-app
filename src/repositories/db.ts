@@ -4,8 +4,6 @@ import type {
   LoggedExercise,
   WeeklySplit,
   UserProfile,
-  Food,
-  MealEntry,
 } from '@/types';
 
 /**
@@ -39,8 +37,9 @@ export class FitDatabase extends Dexie {
   loggedExercises!: Table<LoggedExercise, string>;
   splits!: Table<WeeklySplit, string>;
   profile!: Table<UserProfile & { id: string }, string>;
-  foods!: Table<Food, string>;
-  meals!: Table<MealEntry, string>;
+  // `foods` and `meals` still exist in the schema below (versions are
+  // immutable history) but are unused since nutrition was cut. Their
+  // data is deliberately kept; see src/_archive/nutrition/README.md.
 
   constructor() {
     super('fitapp');

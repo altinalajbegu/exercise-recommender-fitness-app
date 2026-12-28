@@ -725,6 +725,36 @@ export const EXERCISES: Exercise[] = [
     alternativeIds: ['barbell_curl', 'dumbbell_curl'],
   },
 
+  // Forearms — added 2026-12-16: the forearms region had no exercise
+  // with forearms as a primary mover (a "forearms day" recommended shrugs).
+  {
+    id: 'dumbbell_wrist_curl',
+    name: 'Dumbbell Wrist Curl',
+    type: 'isolation',
+    pattern: 'isolation',
+    difficulty: 'beginner',
+    activations: [
+      { muscle: 'forearms', level: 'primary' },   // wrist flexors (ExRx target)
+    ],
+    equipment: ['dumbbell'],
+    alternativeIds: [],
+    notes: 'Forearms on your thighs or a bench, palms up. Let the dumbbell roll to your fingertips, then curl it back. The wrist flexors are most of the forearm.',
+  },
+  {
+    id: 'reverse_curl',
+    name: 'Reverse Curl',
+    type: 'isolation',
+    pattern: 'isolation',
+    difficulty: 'beginner',
+    activations: [
+      { muscle: 'forearms', level: 'primary' },          // brachioradialis (ExRx target)
+      { muscle: 'brachialis', level: 'primary' },        // house convention for non-supinated curls (cf. hammer_curl)
+      { muscle: 'biceps_long_head', level: 'tertiary' }, // ExRx synergist, mechanically disadvantaged when pronated
+    ],
+    equipment: ['dumbbell'],
+    alternativeIds: ['hammer_curl'],
+    notes: 'Palms-down curl (dumbbells or an EZ-bar). Builds the brachioradialis, the thick top of the forearm, plus brachialis. Go lighter than your normal curl.',
+  },
   // ============================================================
   // ARMS — TRICEPS
   // ============================================================
@@ -815,6 +845,20 @@ export const EXERCISES: Exercise[] = [
     alternativeIds: ['overhead_tricep_extension', 'cable_overhead_tricep_extension'],
   },
 
+  {
+    id: 'dumbbell_kickback',
+    name: 'Dumbbell Tricep Kickback',
+    type: 'isolation',
+    pattern: 'isolation',
+    difficulty: 'beginner',
+    activations: [
+      { muscle: 'triceps_lateral_head', level: 'primary' },  // mirrors tricep_pushdown: arm at side shortens the long head
+      { muscle: 'triceps_medial_head', level: 'secondary' },
+    ],
+    equipment: ['dumbbell'],
+    alternativeIds: ['tricep_pushdown'],
+    notes: 'Hinge over, upper arm pinned parallel to the floor, only the forearm moves. The pushdown alternative when there is no cable stack.',
+  },
   // ============================================================
   // LEGS
   // ============================================================
@@ -851,6 +895,23 @@ export const EXERCISES: Exercise[] = [
     equipment: ['barbell', 'squat_rack'],
     alternativeIds: ['barbell_squat', 'hack_squat_machine'],
     notes: 'More quad-dominant than back squat. Punishing on wrists/upper back if mobility is poor.',
+  },
+  {
+    id: 'goblet_squat',
+    name: 'Goblet Squat',
+    type: 'compound',
+    pattern: 'squat',
+    difficulty: 'beginner',
+    activations: [
+      // ExRx files this as Dumbbell Front Squat (Target: quadriceps);
+      // tagged like front_squat minus the heavy-load erector/abs entries.
+      { muscle: 'quads', level: 'primary' },
+      { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'adductors', level: 'secondary' },
+    ],
+    equipment: ['dumbbell'],
+    alternativeIds: ['front_squat', 'barbell_squat'],
+    notes: 'Hold one dumbbell vertically against your chest. The front load keeps you upright: the easiest way to learn a deep squat, and still a real quad builder.',
   },
   {
     id: 'leg_press',
@@ -1004,6 +1065,19 @@ export const EXERCISES: Exercise[] = [
     equipment: ['machine'],
     alternativeIds: ['standing_calf_raise'],
     notes: 'Bent knee deactivates the gastroc — this is your soleus exercise. Both heads matter.',
+  },
+  {
+    id: 'dumbbell_calf_raise',
+    name: 'Single-Leg Dumbbell Calf Raise',
+    type: 'isolation',
+    pattern: 'isolation',
+    difficulty: 'beginner',
+    activations: [
+      { muscle: 'calves', level: 'primary' },
+    ],
+    equipment: ['dumbbell'],
+    alternativeIds: ['standing_calf_raise'],
+    notes: 'Ball of one foot on a step, dumbbell in the same-side hand, other hand on a wall. Sink into a full stretch at the bottom of every rep.',
   },
 
   // ============================================================
