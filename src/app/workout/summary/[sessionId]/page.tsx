@@ -53,6 +53,8 @@ export default function WorkoutSummaryPage({ params }: SummaryProps) {
       // Judged by today's profile and split: past ones aren't stored.
       ...planSettings(await getProfile(), await readActiveSplit()),
       targetRegions: session.targetRegions,
+      swaps: session.swaps,
+      skipped: session.skipped,
       logged: await getDayLogs(session.date),
       weekLogged: await getWeekLogs(session.date),
     };

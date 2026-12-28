@@ -33,7 +33,7 @@ function simulate(
       limit: 1,
     });
     if (!top) break;
-    logged.push({ id: `l${i}`, exerciseId: top.exercise.id, sessionId: 's', loggedAt: i, sets: 3 });
+    logged.push({ id: `l${i}`, exerciseId: top.exercise.id, sessionId: 's', loggedAt: i, sets: top.sets });
   }
   return logged.map((l) => l.exerciseId);
 }

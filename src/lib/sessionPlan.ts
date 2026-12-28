@@ -61,6 +61,9 @@ export interface PlanOptions {
   sessionsPerWeek?: Partial<Record<MuscleRegion, number>>;
   /** A group the user tapped: planned for even if today doesn't target it. */
   focus?: MuscleGroup;
+  /** Today's swaps (exercise id → what to do instead) and skips. */
+  swaps?: Record<string, string>;
+  skipped?: string[];
 }
 
 /** Most sets of one exercise the app asks for. */
@@ -113,10 +116,24 @@ export const isPrimaryOn = (ex: Exercise, muscle: Muscle) =>
  *  user feedback: "never doing deadlift as a 3rd exercise, let alone my 2nd." */
 const firstOrNever = (ex: Exercise) => ex.type === 'compound' && isPrimaryOn(ex, 'erectors');
 
+/** Skipped today in any version, or replaced by a swap that's been done. */
+function isOffToday(ex: Exercise, o: PlanOptions): boolean {
+  const isLogged = (id: string) => o.logged.some((l) => l.exerciseId === id);
+  const replaced = Object.entries(o.swaps ?? {}).filter(([, to]) => isLogged(to)).map(([from]) => from);
+  return (
+    !isLogged(ex.id) &&
+    [...(o.skipped ?? []), ...replaced].some((id) => {
+      const off = getExercise(id);
+      return off && sameMovement(off, ex);
+    })
+  );
+}
+
 /** Everything the user has the equipment and experience for right now. */
-function usableExercises(o: PlanOptions): Exercise[] {
+export function usableExercises(o: PlanOptions): Exercise[] {
   return EXERCISES.filter(
     (ex) =>
+      !isOffToday(ex, o) &&
       ex.equipment.every((e) => o.available.includes(e)) &&
       !(o.experienceLevel === 'beginner' && ex.difficulty === 'advanced') &&
       !(firstOrNever(ex) && o.logged.some((l) => l.exerciseId !== ex.id))
@@ -137,9 +154,8 @@ function fitsRegions(ex: Exercise, regions: MuscleRegion[]): boolean {
 
 /** Same pattern AND same prime movers (split squat → walking lunge), or two
  *  versions of one main lift (deadlift → RDL). Stricter than the
- *  recommender's areVariants(), which also groups "reasonable swaps" (hip
- *  thrust for an RDL). */
-function sameMovement(a: Exercise, b: Exercise): boolean {
+ *  recommender's isNearDuplicate(), which allows small differences. */
+export function sameMovement(a: Exercise, b: Exercise): boolean {
   const primaries = (e: Exercise) =>
     e.activations.filter((x) => x.level === 'primary').map((x) => x.muscle).sort().join();
   const lift = mainLiftOf(a.id);

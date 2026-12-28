@@ -20,6 +20,8 @@ import {
   getLastEntryForExercise,
   clearSessionLogs,
   endSession,
+  setSkipped,
+  swapExercise,
   updateSessionTargets,
   todayDate,
 } from '@/repositories/workout';
@@ -414,10 +416,12 @@ function ActiveSessionView({
     () => ({
       ...planSettings(profile, split),
       targetRegions: session.targetRegions,
+      swaps: session.swaps,
+      skipped: session.skipped,
       logged: dayLogs,
       weekLogged: weekLogs,
     }),
-    [session.targetRegions, dayLogs, weekLogs, profile, split]
+    [session, dayLogs, weekLogs, profile, split]
   );
   const { rankingItems, bodyData, incidentalItems, isComplete } = useMemo(
     () => sessionCoverage(options),
@@ -588,7 +592,10 @@ function ActiveSessionView({
               >
                 <div className="font-semibold text-accent mb-1">Session complete ✓</div>
                 <div className="text-muted">
-                  Every target muscle has its sets for today. Tap End session
+                  {session.skipped?.length
+                    ? 'Everything you didn\'t skip is done.'
+                    : 'Every target muscle has its sets for today.'}{' '}
+                  Tap End session
                   {recommendations.length > 0 && ', or add one of these if you have more in you'}.
                 </div>
               </motion.div>
@@ -600,9 +607,27 @@ function ActiveSessionView({
             )}
             <AnimatePresence mode="popLayout" initial={false}>
               {recommendations.map((rec) => (
-                <RecommendationCard key={rec.exercise.id} rec={rec} goal={profile.goal} onLog={onLog} />
+                <RecommendationCard
+                  key={(rec.swappedFrom ?? rec.exercise).id}
+                  rec={rec}
+                  goal={profile.goal}
+                  onLog={onLog}
+                  onSwap={(fromId, toId) => swapExercise(session.id, fromId, toId)}
+                  onSkip={(id) => setSkipped(session.id, id, true)}
+                />
               ))}
             </AnimatePresence>
+            {session.skipped?.map((id) => (
+              <div key={id} className="flex items-center justify-between px-1 text-xs text-muted">
+                Skipped today: {getExercise(id)?.name ?? id}
+                <button
+                  onClick={() => setSkipped(session.id, id, false)}
+                  className="p-2 -m-2 text-accent hover:underline"
+                >
+                  Undo
+                </button>
+              </div>
+            ))}
           </div>
         )}
       </section>
@@ -748,12 +773,18 @@ function RecommendationCard({
   rec,
   goal,
   onLog,
+  onSwap,
+  onSkip,
 }: {
   rec: ExerciseRecommendation;
   goal: TrainingGoal;
   onLog: (exerciseId: string, plannedSets: number) => void;
+  onSwap: (fromId: string, toId: string) => void;
+  onSkip: (exerciseId: string) => void;
 }) {
+  const [swapOpen, setSwapOpen] = useState(false);
   const scheme = suggestedSchemeFor(rec.exercise, goal);
+  const original = rec.swappedFrom ?? rec.exercise;
 
   return (
     <motion.div
@@ -773,7 +804,9 @@ function RecommendationCard({
             </span>
           </div>
           <div className="text-xs text-muted mt-0.5">
-            {rec.exercise.type} · {rec.exercise.pattern.replace(/_/g, ' ')}
+            {rec.swappedFrom
+              ? `Instead of ${rec.swappedFrom.name}`
+              : `${rec.exercise.type} · ${rec.exercise.pattern.replace(/_/g, ' ')}`}
           </div>
           <div
             className="inline-flex items-center gap-1.5 mt-1.5 text-xs cursor-help"
@@ -815,25 +848,55 @@ function RecommendationCard({
           ))}
         </div>
       )}
-      {rec.variantIds.length > 0 && (
-        <div className="text-xs text-muted mt-2">
-          Or try:{' '}
-          {rec.variantIds
-            .slice(0, 3)
-            .map((id) => getExercise(id)?.name ?? id)
-            .join(' · ')}
+      <div className="flex items-center justify-between mt-2">
+        <a
+          href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
+            rec.exercise.name + ' proper form'
+          )}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+        >
+          Learn how →
+        </a>
+        <button
+          onClick={() => setSwapOpen((v) => !v)}
+          aria-expanded={swapOpen}
+          className="p-2 -m-2 text-xs text-accent hover:underline"
+        >
+          {swapOpen ? 'Close' : 'Taken? Swap or skip'}
+        </button>
+      </div>
+      {swapOpen && (
+        <div className="mt-3 border-t border-line pt-2">
+          {rec.swaps.map((ex) => (
+            <button
+              key={ex.id}
+              onClick={() => {
+                onSwap(original.id, ex.id);
+                setSwapOpen(false);
+              }}
+              className="w-full flex items-baseline justify-between gap-3 py-2.5 text-left text-sm hover:text-accent"
+            >
+              <span className="font-medium">{ex.name}</span>
+              <span className="text-xs text-muted text-right">
+                {ex.id === original.id
+                  ? 'Back to the original'
+                  : ex.activations
+                      .filter((a) => a.level === 'primary')
+                      .map((a) => MUSCLE_LABEL[a.muscle])
+                      .join(', ')}
+              </span>
+            </button>
+          ))}
+          <button
+            onClick={() => onSkip(original.id)}
+            className="w-full py-2.5 text-left text-sm text-muted hover:text-content"
+          >
+            {rec.swaps.length === 0 && 'No close swap here. '}Skip for today
+          </button>
         </div>
       )}
-      <a
-        href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
-          rec.exercise.name + ' proper form'
-        )}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1 text-xs text-accent hover:underline mt-2"
-      >
-        Learn how →
-      </a>
     </motion.div>
   );
 }

@@ -170,11 +170,9 @@ export interface Exercise {
   // E.g., barbell bench press needs [barbell, bench_flat].
   equipment: Equipment[];
 
-  // Alternatives the user can swap to if they don't have the
-  // equipment, want variety, or want a different stimulus angle.
-  // These should hit similar muscles but may have different
-  // movement patterns or equipment requirements.
-  alternativeIds: string[];
+  // Done one arm or leg at a time, so one set is really two and takes
+  // longer. Leave it out if both sides can work together.
+  oneSide?: true;
 
   // Brief one-liner shown in the recommendation card. Why this
   // exercise is worth doing. NOT marketing fluff — actual technique
@@ -223,6 +221,9 @@ export interface WorkoutSession {
   targetRegions: MuscleRegion[]; // what the user picked: e.g., ['back', 'arms']
   startedAt: number;             // epoch ms
   endedAt?: number;              // epoch ms, undefined while in progress
+  // Both optional: absent on older sessions and until first used.
+  swaps?: Record<string, string>; // exercise id → what to do instead today
+  skipped?: string[];             // exercise ids not to suggest again today
   // Exercises live in their own table keyed by sessionId — we don't
   // embed them here so we can query/update them independently.
 }
@@ -310,8 +311,8 @@ export interface ExerciseRecommendation {
   // Which uncovered muscles this exercise fills. Used for UI
   // grouping and for showing the user *why* the recommendation.
   fillsMuscles: Muscle[];
-  // Functionally similar exercises the user can swap to (e.g.,
-  // "Barbell Shrug" might list "Dumbbell Shrug" here). These
-  // came from variant deduplication during ranking.
-  variantIds: string[];
+  // What to do instead if its equipment is taken, closest first.
+  swaps: Exercise[];
+  // Set when the user swapped: the exercise this one stands in for.
+  swappedFrom?: Exercise;
 }

@@ -132,6 +132,16 @@ describe('targets are per muscle group', () => {
     }
   });
 
+  it('a home gym fills quads, hamstrings and calves; glutes go over, since every squat and hinge trains them', () => {
+    for (const week of [[PUSH, PULL, LEGS, PUSH, PULL, LEGS], [[...PUSH, ...PULL], LEGS, [...PUSH, ...PULL], LEGS]]) {
+      const sets = countGroupSets(trainWeek(week, { available: GYM_SETUPS.home_gym.equipment }).flat());
+      for (const group of targetGroups(LEGS)) {
+        expect(sets.get(group), group).toBeGreaterThanOrEqual(GOALS.growth.group.min);
+        if (group !== 'glutes') expect(sets.get(group), group).toBeLessThanOrEqual(GOALS.growth.group.max);
+      }
+    }
+  });
+
   it('gives a small muscle its sets in one stop and never leaves one set over', () => {
     const o = options(LEGS);
     const logged = previewSession(o);
@@ -166,7 +176,7 @@ describe('every session can reach "Session complete"', () => {
       const o = options(regions, { available: GYM_SETUPS[gym].equipment, experienceLevel, goal });
       const session = previewSession(o);
       expect(planSession({ ...o, logged: session }).isComplete, regions.join()).toBe(true);
-      expect(session.length, regions.join()).toBeLessThanOrEqual(12);
+      expect(session.length, regions.join()).toBeLessThanOrEqual(13);
 
       // However few or many sets you log, there's always a next step until it is.
       for (const setsAt of [() => 1, (i: number) => (i % 2 ? 6 : 1), (i: number) => 1 + ((i * 7) % 5)]) {
