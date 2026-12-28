@@ -1,32 +1,26 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { BodyMap, type BodyMapMuscleData, describeSlugClick } from './BodyMap';
+import { useEffect, useRef, useState } from 'react';
+import { BodyMap, type BodyMapMuscleData } from './BodyMap';
 import { BackZoomView } from './BackZoomView';
+import { MuscleDetail } from './MuscleDetail';
 import { MuscleRankingList, type MuscleRankingItem } from './MuscleRankingList';
-import { SLUG_NOTES, type BodyHighlighterSlug } from '@/lib/muscleSlugMap';
+import { GROUP_OF, MUSCLE_GROUPS, type MuscleGroup } from '@/lib/goals';
+import type { BodyHighlighterSlug } from '@/lib/muscleSlugMap';
+import type { SetLog } from '@/lib/volume';
 import type { Muscle } from '@/types';
 
 /**
  * COVERAGE VIEW
  * =============
  *
- * Combines the body map (broad visual) with the muscle ranking list
- * (granular detail) into one section. Adds zoom-modal support: when
- * the user clicks a region with an available zoom view (currently:
- * back-related slugs only), a modal opens showing the detailed
- * sub-muscle diagram.
- *
- * Layout:
- *   - Desktop: side-by-side, body map left, list right
- *   - Mobile: stacked
- *
- * Zoom interaction:
- *   - Slugs WITH a zoom view: clicking opens the modal
- *   - Slugs WITHOUT: clicking shows the existing info banner
+ * The body map next to the muscle list (stacked on mobile). Tapping a muscle
+ * in either one opens the same detail: sets per small muscle and the
+ * exercises that hit it. In the list it opens under the tapped row; from the
+ * map it opens above the list, since one region can hold several groups.
  */
 
-// Slugs that have a zoom-detail view built. Currently: back only.
+// Slugs that also have a drawn close-up. Currently: back only.
 const BACK_SLUGS = new Set<BodyHighlighterSlug>([
   'trapezius',     // upper traps + mid traps
   'upper-back',    // lower traps + rhomboids + lats
@@ -34,18 +28,17 @@ const BACK_SLUGS = new Set<BodyHighlighterSlug>([
   'back-deltoids', // rear delts (sits next to traps)
 ]);
 
-const ZOOMABLE_SLUGS: BodyHighlighterSlug[] = Array.from(BACK_SLUGS);
-
 interface CoverageViewProps {
   rankingItems: MuscleRankingItem[];
+  /** The day's logs, for the detail of a tapped muscle. */
+  logs: SetLog[];
   bodyData?: BodyMapMuscleData[];
   rankingMode?: 'flat' | 'grouped';
   rankingLimit?: number;
-  /** Optional: when provided, ranking-list rows become clickable and
-   *  emit the clicked muscle. Use this to drive a "show me exercises
-   *  for this specific muscle" filter on the recommendations panel. */
+  /** Pass this with focusedMuscle to control which list row is open, e.g.
+   *  to also filter the recommendations. Without it the view keeps track. */
   onMuscleListClick?: (muscle: Muscle) => void;
-  /** Currently-focused muscle, highlighted in the list. */
+  /** The open list row, when controlled. */
   focusedMuscle?: Muscle | null;
   /** Muscles outside target that received some stimulus — shown in
    *  the collapsible "incidentally hit" section. */
@@ -54,6 +47,7 @@ interface CoverageViewProps {
 
 export function CoverageView({
   rankingItems,
+  logs,
   bodyData,
   rankingMode = 'flat',
   rankingLimit,
@@ -77,12 +71,16 @@ export function CoverageView({
       isInTarget: true,
     }));
 
-  // Click info banner state (for slugs without a zoom view)
-  const [clickInfo, setClickInfo] = useState<{
-    title: string;
-    detail: string;
-    note?: string;
-  } | null>(null);
+  const [localFocus, setLocalFocus] = useState<Muscle | null>(null);
+  const openRow = onMuscleListClick ? focusedMuscle : localFocus;
+
+  // The body-map region that was tapped, if any
+  const [tapped, setTapped] = useState<{ slug: BodyHighlighterSlug; groups: MuscleGroup[] } | null>(null);
+  const tappedRef = useRef<HTMLDivElement>(null);
+  // On a phone the detail opens below the map, often off screen.
+  useEffect(() => {
+    if (tapped) tappedRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [tapped]);
 
   // Zoom-modal state
   const [zoomOpen, setZoomOpen] = useState(false);
@@ -97,22 +95,16 @@ export function CoverageView({
     return () => window.removeEventListener('keydown', onKey);
   }, [zoomOpen]);
 
-  const handleMuscleClick = (slug: string, internalMuscles: Muscle[]) => {
-    const typedSlug = slug as BodyHighlighterSlug;
+  const toggleRow = (muscle: Muscle) => {
+    setTapped(null);
+    if (onMuscleListClick) onMuscleListClick(muscle);
+    else setLocalFocus((prev) => (prev === muscle ? null : muscle));
+  };
 
-    if (BACK_SLUGS.has(typedSlug)) {
-      // Open the zoom modal — this is a region with a detail view
-      setClickInfo(null);
-      setZoomOpen(true);
-      return;
-    }
-
-    // Otherwise show the existing info banner
-    setClickInfo({
-      title: slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-      detail: describeSlugClick(internalMuscles, derivedBodyData),
-      note: SLUG_NOTES[typedSlug],
-    });
+  const handleMapClick = (slug: BodyHighlighterSlug, muscles: Muscle[]) => {
+    if (muscles.length === 0) return; // head and neck aren't tracked
+    if (openRow) toggleRow(openRow); // one detail open at a time
+    setTapped({ slug, groups: [...new Set(muscles.map((m) => GROUP_OF[m]))] });
   };
 
   // The zoom view shows BACK muscles only — filter the body data accordingly
@@ -126,32 +118,37 @@ export function CoverageView({
         <div>
           <BodyMap
             data={derivedBodyData}
-            onMuscleClick={handleMuscleClick}
-            zoomableSlugs={ZOOMABLE_SLUGS}
+            onMuscleClick={handleMapClick}
           />
         </div>
 
         <div className="space-y-3">
-          {clickInfo && (
-            <div className="rounded-md bg-surface-muted border border-line p-3 text-sm">
-              <div className="flex items-baseline justify-between mb-1">
-                <span className="font-medium">{clickInfo.title}</span>
-                <button
-                  onClick={() => setClickInfo(null)}
-                  className="text-xs text-faint hover:text-content"
-                  aria-label="Close"
-                >
-                  ✕
-                </button>
-              </div>
-              <div className="text-xs text-muted">
-                {clickInfo.detail}
-              </div>
-              {clickInfo.note && (
-                <div className="text-xs text-faint mt-1.5 italic">
-                  {clickInfo.note}
+          {tapped && (
+            <div
+              ref={tappedRef}
+              className="relative scroll-mb-28 rounded-md bg-surface border border-line p-3 space-y-4"
+            >
+              {tapped.groups.map((group) => (
+                <div key={group}>
+                  <div className="text-sm font-medium mb-2 pr-6">{MUSCLE_GROUPS[group].label}</div>
+                  <MuscleDetail group={group} logs={logs} />
                 </div>
+              ))}
+              {BACK_SLUGS.has(tapped.slug) && (
+                <button
+                  onClick={() => setZoomOpen(true)}
+                  className="text-xs text-accent hover:underline"
+                >
+                  See the back up close →
+                </button>
               )}
+              <button
+                onClick={() => setTapped(null)}
+                className="!mt-0 absolute top-1 right-1 p-2 text-xs text-faint hover:text-content"
+                aria-label="Close"
+              >
+                ✕
+              </button>
             </div>
           )}
           <h3 className="text-sm font-semibold text-muted uppercase tracking-wide">
@@ -161,8 +158,9 @@ export function CoverageView({
             items={rankingItems}
             mode={rankingMode}
             limit={rankingLimit}
-            onMuscleClick={onMuscleListClick}
-            focusedMuscle={focusedMuscle}
+            onMuscleClick={toggleRow}
+            focusedMuscle={openRow}
+            logs={logs}
             incidentalItems={incidentalItems}
           />
         </div>
