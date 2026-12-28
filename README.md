@@ -28,8 +28,8 @@ The recommender accounts for:
 - Your split, which spreads those sets over the days you train a muscle
 - Sequencing (compounds early, isolations late)
 - How much one set trains: it scores for every unfinished muscle it hits.
-  That's why a press, row, pull-up, squat or hinge usually opens the day; no
-  rule or bonus puts it there
+  That's why a press, row, pull-up, squat or hinge usually opens the day; it
+  gets no points for being one
 - What's free: swap a taken machine for the closest exercise of the same
   movement, worked out from its muscles
   ([`src/lib/swaps.ts`](src/lib/swaps.ts)), and keep your sets
