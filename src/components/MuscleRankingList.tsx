@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import type { Muscle, MuscleRegion, ActivationLevel } from '@/types';
 import { REGION_LABEL } from '@/data/muscles';
+import { GROUP_OF } from '@/lib/goals';
+import type { SetLog } from '@/lib/volume';
+import { MuscleDetail } from './MuscleDetail';
 
 /**
  * MUSCLE RANKING LIST
@@ -51,7 +54,9 @@ interface MuscleRankingListProps {
   limit?: number;
   /** When provided, muscle rows become clickable and emit the muscle. */
   onMuscleClick?: (muscle: Muscle) => void;
-  /** Currently-focused muscle, highlighted in the list. */
+  /** Today's logs, for the detail under the focused row. */
+  logs: SetLog[];
+  /** Currently-focused muscle: highlighted, with its detail open. */
   focusedMuscle?: Muscle | null;
   /** Muscles outside target regions that received some stimulus from
    *  logged exercises. Rendered in a separate collapsible section so
@@ -76,6 +81,7 @@ export function MuscleRankingList({
   limit,
   onMuscleClick,
   focusedMuscle,
+  logs,
   incidentalItems,
 }: MuscleRankingListProps) {
   const filtered = hideUnhit
@@ -88,6 +94,7 @@ export function MuscleRankingList({
         items={filtered}
         onMuscleClick={onMuscleClick}
         focusedMuscle={focusedMuscle}
+        logs={logs}
       />
     ) : (
       <FlatView
@@ -95,6 +102,7 @@ export function MuscleRankingList({
         limit={limit}
         onMuscleClick={onMuscleClick}
         focusedMuscle={focusedMuscle}
+        logs={logs}
       />
     );
 
@@ -107,6 +115,7 @@ export function MuscleRankingList({
           items={incidentalItems}
           onMuscleClick={onMuscleClick}
           focusedMuscle={focusedMuscle}
+          logs={logs}
         />
       )}
     </div>
@@ -122,10 +131,12 @@ function IncidentalSection({
   items,
   onMuscleClick,
   focusedMuscle,
+  logs,
 }: {
   items: MuscleRankingItem[];
   onMuscleClick?: (muscle: Muscle) => void;
   focusedMuscle?: Muscle | null;
+  logs: SetLog[];
 }) {
   const [open, setOpen] = useState(false);
 
@@ -154,6 +165,7 @@ function IncidentalSection({
               item={item}
               onClick={onMuscleClick}
               isFocused={focusedMuscle === item.muscle}
+              logs={logs}
             />
           ))}
         </div>
@@ -170,11 +182,13 @@ function FlatView({
   limit,
   onMuscleClick,
   focusedMuscle,
+  logs,
 }: {
   items: MuscleRankingItem[];
   limit?: number;
   onMuscleClick?: (muscle: Muscle) => void;
   focusedMuscle?: Muscle | null;
+  logs: SetLog[];
 }) {
   const sorted = [...items].sort((a, b) => {
     if (a.isWellCovered && !b.isWellCovered) return 1;
@@ -195,6 +209,7 @@ function FlatView({
           item={item}
           onClick={onMuscleClick}
           isFocused={focusedMuscle === item.muscle}
+          logs={logs}
         />
       ))}
       {hidden > 0 && (
@@ -213,10 +228,12 @@ function GroupedView({
   items,
   onMuscleClick,
   focusedMuscle,
+  logs,
 }: {
   items: MuscleRankingItem[];
   onMuscleClick?: (muscle: Muscle) => void;
   focusedMuscle?: Muscle | null;
+  logs: SetLog[];
 }) {
   const byRegion = new Map<MuscleRegion, MuscleRankingItem[]>();
   for (const item of items) {
@@ -240,6 +257,7 @@ function GroupedView({
           )}
           onMuscleClick={onMuscleClick}
           focusedMuscle={focusedMuscle}
+          logs={logs}
         />
       ))}
     </div>
@@ -251,11 +269,13 @@ function RegionGroup({
   items,
   onMuscleClick,
   focusedMuscle,
+  logs,
 }: {
   region: MuscleRegion;
   items: MuscleRankingItem[];
   onMuscleClick?: (muscle: Muscle) => void;
   focusedMuscle?: Muscle | null;
+  logs: SetLog[];
 }) {
   const [open, setOpen] = useState(true);
   const covered = items.filter((i) => i.isWellCovered).length;
@@ -278,6 +298,7 @@ function RegionGroup({
               item={item}
               onClick={onMuscleClick}
               isFocused={focusedMuscle === item.muscle}
+              logs={logs}
             />
           ))}
         </div>
@@ -293,10 +314,12 @@ function MuscleRow({
   item,
   onClick,
   isFocused,
+  logs,
 }: {
   item: MuscleRankingItem;
   onClick?: (muscle: Muscle) => void;
   isFocused?: boolean;
+  logs: SetLog[];
 }) {
   // A target of 0 means earlier days already covered the week.
   const fillPct = item.threshold
@@ -334,51 +357,59 @@ function MuscleRow({
     : '';
 
   return (
-    <div
-      className={`rounded-md px-2 py-1.5 transition-colors ${hoverClass} ${focusClass}`}
-      role={interactive ? 'button' : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      onClick={interactive ? () => onClick?.(item.muscle) : undefined}
-      onKeyDown={
-        interactive
-          ? (e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onClick?.(item.muscle);
+    <div className={`rounded-md transition-colors ${focusClass}`}>
+      <div
+        className={`rounded-md px-2 py-1.5 transition-colors ${hoverClass}`}
+        role={interactive ? 'button' : undefined}
+        tabIndex={interactive ? 0 : undefined}
+        aria-expanded={interactive ? !!isFocused : undefined}
+        onClick={interactive ? () => onClick?.(item.muscle) : undefined}
+        onKeyDown={
+          interactive
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onClick?.(item.muscle);
+                }
               }
-            }
-          : undefined
-      }
-    >
-      {/* Name + score share the top line — the label is shown in full,
-          never truncated, so "Triceps (long head)" etc. stay legible. */}
-      <div className="flex items-baseline justify-between gap-2 mb-1.5">
-        <span className="text-content font-medium text-sm leading-tight">
-          {item.label}
-        </span>
-        <span className="text-xs text-content tabular-nums font-semibold shrink-0">
-          {item.coverageScore}
-          <span className="text-[10px] text-faint font-normal">
-            {item.threshold ? `/${item.threshold}` : ''} sets
+            : undefined
+        }
+      >
+        {/* Name + score share the top line — the label is shown in full,
+            never truncated, so "Triceps (long head)" etc. stay legible. */}
+        <div className="flex items-baseline justify-between gap-2 mb-1.5">
+          <span className="text-content font-medium text-sm leading-tight">
+            {item.label}
           </span>
-        </span>
-      </div>
-      {/* Coverage bar + status badge sit below on their own full-width
-          line, so the row breathes instead of cramming four columns. */}
-      {item.threshold !== undefined && (
-        <div className="flex items-center gap-2">
-          <div className="flex-1 h-2 bg-surface-muted rounded-full overflow-hidden min-w-0">
-            <motion.div
-              className="h-full rounded-full"
-              style={{ background: barColor }}
-              initial={{ width: 0 }}
-              animate={{ width: `${fillPct}%` }}
-              transition={{ type: 'spring', stiffness: 200, damping: 30 }}
-            />
+          <span className="text-xs text-content tabular-nums font-semibold shrink-0">
+            {item.coverageScore}
+            <span className="text-[10px] text-faint font-normal">
+              {item.threshold ? `/${item.threshold}` : ''} sets
+            </span>
+          </span>
+        </div>
+        {/* Coverage bar + status badge sit below on their own full-width
+            line, so the row breathes instead of cramming four columns. */}
+        {item.threshold !== undefined && (
+          <div className="flex items-center gap-2">
+            <div className="flex-1 h-2 bg-surface-muted rounded-full overflow-hidden min-w-0">
+              <motion.div
+                className="h-full rounded-full"
+                style={{ background: barColor }}
+                initial={{ width: 0 }}
+                animate={{ width: `${fillPct}%` }}
+                transition={{ type: 'spring', stiffness: 200, damping: 30 }}
+              />
+            </div>
+            <span className={`text-[10px] px-1.5 py-0.5 rounded-full whitespace-nowrap font-medium shrink-0 ${badgeClass}`}>
+              {badgeText}
+            </span>
           </div>
-          <span className={`text-[10px] px-1.5 py-0.5 rounded-full whitespace-nowrap font-medium shrink-0 ${badgeClass}`}>
-            {badgeText}
-          </span>
+        )}
+      </div>
+      {isFocused && (
+        <div className="px-2 pb-2 pt-1">
+          <MuscleDetail group={GROUP_OF[item.muscle]} logs={logs} />
         </div>
       )}
     </div>

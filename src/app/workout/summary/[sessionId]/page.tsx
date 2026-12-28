@@ -166,6 +166,7 @@ function SummaryContent({
           </h2>
           <CoverageView
             rankingItems={rankingItems}
+            logs={options.logged}
             bodyData={bodyData}
             incidentalItems={incidentalItems}
             rankingMode="grouped"

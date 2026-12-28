@@ -101,25 +101,8 @@ export const MUSCLE_TO_SLUG: Record<Muscle, BodyHighlighterSlug> = {
 };
 
 /**
- * Slugs the user might find confusing because of mapping compromises.
- * The CoverageView component uses this to show a small footnote when
- * one of these slugs is clicked.
- */
-export const SLUG_NOTES: Partial<Record<BodyHighlighterSlug, string>> = {
-  'front-deltoids':
-    "Side delts share this region visually; check the muscle list below for the breakdown.",
-  trapezius:
-    "Upper, mid, and lower traps share this region. See the list for which were hit.",
-  'upper-back':
-    "Lats, rhomboids, and lower traps live here. List below shows which.",
-  chest:
-    "Upper, mid, and lower chest share one target.",
-  biceps: 'Includes brachialis (sits under the biceps).',
-};
-
-/**
  * Reverse map: given a display slug, which internal muscles feed it?
- * Used by hover tooltips and the click-info banner on the body map.
+ * Used when a region of the body map is tapped.
  */
 export const SLUG_TO_MUSCLES: Record<BodyHighlighterSlug, Muscle[]> = (() => {
   const out = {} as Record<BodyHighlighterSlug, Muscle[]>;
