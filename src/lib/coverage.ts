@@ -1,8 +1,8 @@
 import type { ActivationLevel, Muscle } from '@/types';
 import { getExercise } from '@/data/exercises';
-import { GROUP_OF, MUSCLE_GROUPS, type MuscleGroup } from './goals';
+import { GROUP_OF, MUSCLE_GROUPS, SET_CREDIT, type MuscleGroup } from './goals';
 import { planGroup, planSession, type GroupStatus, type PlanOptions } from './sessionPlan';
-import { countGroupSets, strongerOf } from './volume';
+import { countGroupSets, countSectionSets, groupLevels, setsOf, strongerOf, type SetLog } from './volume';
 
 /**
  * COVERAGE — what the body map and the muscle list show for a session. Same
@@ -44,5 +44,31 @@ export function sessionCoverage(o: PlanOptions) {
       if (!status) return []; // only stabilized by today's exercises
       return [{ ...toItem(status), muscle, bestActivation, isInTarget: planned.includes(status) }];
     }),
+  };
+}
+
+const byDirectness = (a: { level: ActivationLevel }, b: { level: ActivationLevel }) =>
+  SET_CREDIT[b.level] - SET_CREDIT[a.level];
+
+/** What trained one group: sets per small muscle, and each exercise with how
+ *  directly it hit the group, most direct first. */
+export function groupDetail(group: MuscleGroup, logs: SetLog[]) {
+  const { muscles } = MUSCLE_GROUPS[group];
+  const sectionSets = countSectionSets(logs);
+  const exercises = logs.flatMap((log) => {
+    const ex = getExercise(log.exerciseId);
+    const level = ex && groupLevels(ex).get(group);
+    if (!level) return [];
+    return [{
+      name: ex.name,
+      level,
+      sets: setsOf(log),
+      credit: setsOf(log) * SET_CREDIT[level],
+      hits: ex.activations.filter((a) => muscles.includes(a.muscle)).sort(byDirectness),
+    }];
+  });
+  return {
+    sections: muscles.map((muscle) => ({ muscle, sets: sectionSets.get(muscle) ?? 0 })),
+    exercises: exercises.sort(byDirectness),
   };
 }

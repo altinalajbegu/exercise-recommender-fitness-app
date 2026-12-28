@@ -530,6 +530,7 @@ function ActiveSessionView({
       {session.targetRegions.length > 0 && (
         <CoverageView
           rankingItems={rankingItems}
+          logs={options.logged}
           bodyData={bodyData}
           incidentalItems={incidentalItems}
           rankingMode="grouped"

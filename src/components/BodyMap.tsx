@@ -19,7 +19,6 @@ import {
  *   - Anterior/posterior toggle
  *   - Weighted-average aggregation (multiple muscles → one slug color)
  *   - Click handler exposing the underlying internal muscles
- *   - "Zoom available" hint for slugs that have detail views (e.g., upper-back)
  *
  * Progress is sets done ÷ sets to do today, counted per muscle GROUP: upper
  * and mid chest share one number (see lib/coverage.ts).
@@ -66,9 +65,6 @@ interface BodyMapProps {
   data?: BodyMapMuscleData[];
   onMuscleClick?: (slug: BodyHighlighterSlug, internalMuscles: Muscle[]) => void;
   size?: number;
-  /** Slugs that have a zoom-detail view available. We render a small
-   *  hint icon on these regions so users know to click them. */
-  zoomableSlugs?: BodyHighlighterSlug[];
 }
 
 /**
@@ -132,7 +128,6 @@ export function BodyMap({
   data = [],
   onMuscleClick,
   size = 280,
-  zoomableSlugs = [],
 }: BodyMapProps) {
   const [view, setView] = useState<'anterior' | 'posterior'>('anterior');
 
@@ -157,7 +152,6 @@ export function BodyMap({
     ...HIGHLIGHT_COLORS_INCIDENTAL,
     COVERED_COLOR_INCIDENTAL,
   ];
-  const zoomable = new Set(zoomableSlugs);
 
   const handleClick = ({ muscle }: { muscle: string }) => {
     if (!onMuscleClick) return;
@@ -197,12 +191,9 @@ export function BodyMap({
         />
       </div>
 
-      {/* Zoom hint — informs the user that detail views exist.
-          Sits below the figure so it never overlaps the body, even
-          on narrow viewports. */}
-      {view === 'posterior' && zoomable.size > 0 && (
+      {onMuscleClick && (
         <div className="text-xs text-muted italic text-center">
-          Tap upper back for detail →
+          Tap a muscle to see what hit it
         </div>
       )}
 
@@ -274,13 +265,4 @@ export function describeGroup(group: MuscleGroup, data: BodyMapMuscleData[]): st
   if (!d || d.coverageScore === 0) return `${label}: not hit`;
   if (!d.isInTarget) return `${label}: ${d.coverageScore} ${d.coverageScore === 1 ? 'set' : 'sets'}`;
   return `${label}: ${d.coverageScore} of ${d.threshold} sets${d.isWellCovered ? ' ✓' : ''}`;
-}
-
-/** Format a slug click into "Front Delts: 1.5 sets · Side Delts: not hit" */
-export function describeSlugClick(
-  internalMuscles: Muscle[],
-  data: BodyMapMuscleData[]
-): string {
-  const groups = new Set(internalMuscles.map((m) => GROUP_OF[m]));
-  return [...groups].map((group) => describeGroup(group, data)).join(' · ');
 }
