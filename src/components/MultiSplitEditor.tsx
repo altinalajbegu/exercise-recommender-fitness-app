@@ -50,15 +50,16 @@ export function MultiSplitEditor() {
   const [draftName, setDraftName] = useState('');
   const [draftDays, setDraftDays] = useState<SplitDay[]>([]);
   const [syncedFromId, setSyncedFromId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!splits || selectedId !== null) return;
-    const active = splits.find((s) => s.isActive);
-    setSelectedId(active?.id ?? splits[0]?.id ?? null);
-  }, [splits, selectedId]);
-
+  // Falls back to the active split when nothing is selected or the
+  // selected split no longer exists (e.g. it was just deleted).
   const selected = useMemo(
-    () => splits?.find((s) => s.id === selectedId) ?? null,
+    () =>
+      splits?.find((s) => s.id === selectedId) ??
+      splits?.find((s) => s.isActive) ??
+      splits?.[0] ??
+      null,
     [splits, selectedId]
   );
 
@@ -148,7 +149,14 @@ export function MultiSplitEditor() {
       return;
     }
     if (!confirm(`Delete the split "${selected.name}"? This can't be undone.`)) return;
-    await deleteSplit(selected.id);
+    setDeleteError(null);
+    try {
+      await deleteSplit(selected.id);
+    } catch (err) {
+      console.error(err);
+      setDeleteError(`Couldn't delete "${selected.name}". Nothing was changed. Please try again.`);
+      return;
+    }
     setSelectedId(null);
     setSyncedFromId(null);
   };
@@ -163,12 +171,13 @@ export function MultiSplitEditor() {
           <SplitChip
             key={s.id}
             split={s}
-            isSelected={s.id === selectedId}
+            isSelected={s.id === selected.id}
             onSelect={() => {
-              if (isDirty && s.id !== selectedId) {
+              if (isDirty && s.id !== selected.id) {
                 if (!confirm(`Discard unsaved changes to "${selected.name}"?`)) return;
               }
               setSelectedId(s.id);
+              setDeleteError(null);
               setSyncedFromId(null);
             }}
           />
@@ -201,6 +210,12 @@ export function MultiSplitEditor() {
           <button onClick={onDelete} className="text-muted hover:text-rose-400">Delete</button>
         </div>
       </div>
+
+      {deleteError && (
+        <p role="alert" className="text-xs text-rose-400">
+          {deleteError}
+        </p>
+      )}
 
       {/* Name */}
       <input

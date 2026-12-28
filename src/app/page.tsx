@@ -11,7 +11,7 @@ import {
   getTodaySession,
   getSessionLogs,
   getWeekLogs,
-  getRecentSessions,
+  getTrainedDates,
   startSession,
   logExercise,
   unlogExercise,
@@ -23,6 +23,7 @@ import {
   todayDate,
 } from '@/repositories/workout';
 import { regionCoverage, globalCoverage } from '@/lib/coverage';
+import { computeStreak, localDateStr } from '@/lib/streak';
 import { recommend, recommendForMuscle } from '@/lib/recommender';
 import { suggestedSchemeFor, defaultSetsFor, defaultRepsFor } from '@/lib/schemes';
 import { GYM_SETUPS } from '@/lib/equipment';
@@ -85,8 +86,8 @@ export default function TrainHome() {
     const logs = session ? await getSessionLogs(session.id) : [];
     const weekLogs = await getWeekLogs();
     const split = await readActiveSplit();
-    const recentSessions = await getRecentSessions(7);
-    return { profile, session, todayTargets, logs, weekLogs, split, recentSessions };
+    const trainedDates = await getTrainedDates();
+    return { profile, session, todayTargets, logs, weekLogs, split, trainedDates };
   });
 
   if (data === undefined) {
@@ -97,7 +98,7 @@ export default function TrainHome() {
     return <WelcomeGate />;
   }
 
-  const { profile, session, todayTargets, logs, weekLogs, split, recentSessions } = data;
+  const { profile, session, todayTargets, logs, weekLogs, split, trainedDates } = data;
 
   if (!session || session.endedAt) {
     return (
@@ -106,7 +107,7 @@ export default function TrainHome() {
         previousEndedSession={session?.endedAt ? session : null}
         previousLogs={session?.endedAt ? logs : []}
         split={split}
-        recentSessions={recentSessions}
+        trainedDates={trainedDates}
         weekLogs={weekLogs}
       />
     );
@@ -161,14 +162,14 @@ function PreSessionView({
   previousEndedSession,
   previousLogs,
   split,
-  recentSessions,
+  trainedDates,
   weekLogs,
 }: {
   plannedTargets: MuscleRegion[];
   previousEndedSession: WorkoutSession | null;
   previousLogs: LoggedExercise[];
   split: WeeklySplit | null;
-  recentSessions: WorkoutSession[];
+  trainedDates: Set<string>;
   weekLogs: LoggedExercise[];
 }) {
   const [selected, setSelected] = useState<Set<MuscleRegion>>(
@@ -203,9 +204,6 @@ function PreSessionView({
   const todayLabel = split?.days.find((d) => d.day === todayDow)?.label;
 
   const week = useMemo<DialDay[]>(() => {
-    const trainedDates = new Set(
-      recentSessions.filter((s) => s.endedAt).map((s) => s.date)
-    );
     const mondayOffset = todayDow === 0 ? -6 : 1 - todayDow;
     return WEEK_DOW_ORDER.map((dow, i) => {
       const d = new Date(today);
@@ -219,9 +217,9 @@ function PreSessionView({
       else state = 'planned';
       return { letter: DOW_LETTER[dow], state };
     });
-  }, [recentSessions, split, todayDow]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [trainedDates, split, todayDow]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const streak = useMemo(() => computeStreak(recentSessions, today), [recentSessions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const streak = useMemo(() => computeStreak(trainedDates, today), [trainedDates]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectedArr = Array.from(selected);
   const focus = useMemo(() => {
@@ -353,32 +351,10 @@ function Divider() {
   return <div className="w-px self-stretch bg-line mx-1" />;
 }
 
-// ---- date / streak helpers ----
-function localDateStr(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
 function setsEqual<T>(a: Set<T>, b: Set<T>): boolean {
   if (a.size !== b.size) return false;
   for (const v of a) if (!b.has(v)) return false;
   return true;
-}
-
-/** Consecutive days with a completed session, ending today or yesterday. */
-function computeStreak(recent: WorkoutSession[], today: Date): number {
-  const trained = new Set(recent.filter((s) => s.endedAt).map((s) => s.date));
-  const cursor = new Date(today);
-  // If today isn't trained yet, an active streak can still run through yesterday.
-  if (!trained.has(localDateStr(cursor))) cursor.setDate(cursor.getDate() - 1);
-  let streak = 0;
-  while (trained.has(localDateStr(cursor))) {
-    streak++;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
 }
 
 // ============================================================

@@ -291,6 +291,13 @@ export async function getRecentSessions(limit = 30): Promise<WorkoutSession[]> {
   return all.sort((a, b) => b.startedAt - a.startedAt).slice(0, limit);
 }
 
+/** Every date with a completed session. Unlimited on purpose: the day
+ *  streak needs the full history. */
+export async function getTrainedDates(): Promise<Set<string>> {
+  const all = await db.sessions.toArray();
+  return new Set(all.filter((s) => s.endedAt).map((s) => s.date));
+}
+
 /**
  * Flattened training log for the past `days` days: every logged
  * exercise paired with the LOCAL DATE of the session it belongs to.

@@ -252,8 +252,12 @@ export async function deleteSplit(splitId: string): Promise<void> {
     const wasActive = target.isActive;
     await db.splits.delete(splitId);
     if (wasActive) {
-      // Pick another split to activate
-      const remaining = await db.splits.orderBy('createdAt').reverse().toArray();
+      // Pick another split to activate. Sorted in memory because
+      // `createdAt` isn't indexed, and Dexie's orderBy() throws on
+      // unindexed fields.
+      const remaining = (await db.splits.toArray()).sort(
+        (a, b) => b.createdAt - a.createdAt
+      );
       if (remaining.length > 0) {
         await db.splits.update(remaining[0].id, { isActive: true });
       } else {

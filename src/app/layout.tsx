@@ -53,6 +53,14 @@ const THEME_INIT = `(function(){try{
   document.documentElement.classList.add('dark');
 }})();`;
 
+/**
+ * Deletes the Anthropic API key that older versions saved for the removed
+ * nutrition feature. Nothing reads it any more and there's no UI left to
+ * clear it. Inline in the layout so it runs on every full page load, on
+ * any route, even if the app bundle fails to load.
+ */
+const PURGE_LEGACY_API_KEY = `try{localStorage.removeItem('fit_anthropic_api_key')}catch(e){}`;
+
 export default function RootLayout({
   children,
 }: {
@@ -61,6 +69,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={`${archivo.variable} ${jetbrainsMono.variable}`}>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: PURGE_LEGACY_API_KEY }} />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
       </head>
       <body className="min-h-screen bg-bg text-content">
