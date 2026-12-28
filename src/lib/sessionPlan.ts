@@ -18,6 +18,7 @@ import {
   DEFAULT_GOAL,
   DEFAULT_SESSIONS_PER_WEEK,
   DIRECT_DAYS_PER_WEEK,
+  extraGroups,
   GOALS,
   MAIN_LIFTS,
   mainLiftOf,
@@ -96,6 +97,9 @@ export interface OpenLift {
 export interface SessionPlan {
   goal: TrainingGoal;
   groups: GroupStatus[];
+  /** No target today, so these never keep a session open. Offered once it's
+   *  complete. */
+  extras: GroupStatus[];
   /** Strength goal only, in the order to do them. */
   openLifts: OpenLift[];
   weekSectionSets: Map<Muscle, number>;
@@ -300,13 +304,19 @@ function planMainLifts(o: PlanOptions): OpenLift[] {
 }
 
 export function planSession(o: PlanOptions): SessionPlan {
+  const goal = o.goal ?? DEFAULT_GOAL;
   const targets = new Set(targetGroups(o.targetRegions));
   if (o.focus) targets.add(o.focus);
   const groups = [...targets].map((group) => planGroup(group, o));
+  const extras = extraGroups(o.targetRegions, goal)
+    .filter((group) => !targets.has(group))
+    .map((group) => planGroup(group, o))
+    .map((g) => ({ ...g, options: g.options.filter((ex) => ex.pattern === MUSCLE_GROUPS[g.group].extra) }));
   const openLifts = planMainLifts(o);
   return {
-    goal: o.goal ?? DEFAULT_GOAL,
+    goal,
     groups,
+    extras,
     openLifts,
     weekSectionSets: countSectionSets(weekOf(o)),
     isComplete: groups.length > 0 && groups.every((g) => g.isDone) && openLifts.length === 0,

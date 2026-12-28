@@ -1,4 +1,4 @@
-import type { ActivationLevel, Muscle, MuscleRegion, TrainingGoal } from '@/types';
+import type { ActivationLevel, MovementPattern, Muscle, MuscleRegion, TrainingGoal } from '@/types';
 
 /**
  * TRAINING RULES — the one place to edit muscle groups, set targets,
@@ -56,6 +56,9 @@ export interface GroupRule {
    * { without }: has a target only on days that don't train that region.
    */
   target: boolean | { without: MuscleRegion };
+  /** Without a target today: the movement to offer as an optional extra once
+   *  the session is complete. */
+  extra?: MovementPattern;
   /** Trained before the small muscles, and always gets its full share. */
   large?: boolean;
   /** Not finished until one isolation exercise this week was aimed at this. */
@@ -69,8 +72,12 @@ export const MUSCLE_GROUPS: Record<MuscleGroup, GroupRule> = {
   side_delts: { label: 'Side Delts', region: 'shoulders', muscles: ['side_delts'], target: true },
   rear_delts: { label: 'Rear Delts', region: 'shoulders', muscles: ['rear_delts'], target: true },
   // Bench alone grew these about 15%, so chest work covers them. A shoulder
-  // day without chest work has nothing else that would.
-  front_delts: { label: 'Front Delts', region: 'shoulders', muscles: ['front_delts'], target: { without: 'chest' } },
+  // day without chest work has nothing else that would. After chest work an
+  // overhead press is an extra because it also works the side delts: about as
+  // hard as a lateral raise (28% and 30% of max), against 5% for bench. That's
+  // muscle activity in 13 men; no study was found that measured growth.
+  // https://pmc.ncbi.nlm.nih.gov/articles/PMC7706677
+  front_delts: { label: 'Front Delts', region: 'shoulders', muscles: ['front_delts'], target: { without: 'chest' }, extra: 'vertical_push' },
   biceps: { label: 'Biceps', region: 'biceps', muscles: ['biceps_long_head', 'biceps_short_head', 'brachialis'], target: true },
   // Bench grew the long head 2.1%, extensions 17.5%. Presses alone can fill
   // the count while that head barely grows.
@@ -108,6 +115,17 @@ export function targetGroups(regions: MuscleRegion[]): MuscleGroup[] {
       return typeof target === 'boolean' ? target : !regions.includes(target.without);
     });
     return targeted.length > 0 ? targeted : inRegion;
+  });
+}
+
+/** The groups that only get an optional extra today. None on a strength goal:
+ *  there the overhead press is a main lift with sets of its own. */
+export function extraGroups(regions: MuscleRegion[], goal: TrainingGoal): MuscleGroup[] {
+  if (GOALS[goal].mainLift) return [];
+  const targeted = targetGroups(regions);
+  return ALL_GROUPS.filter((g) => {
+    const { region, extra } = MUSCLE_GROUPS[g];
+    return extra && regions.includes(region) && !targeted.includes(g);
   });
 }
 
