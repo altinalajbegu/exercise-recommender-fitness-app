@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import type { Muscle, ActivationLevel } from '@/types';
+import type { Muscle } from '@/types';
 import { MUSCLE_LABEL } from '@/data/muscles';
-import type { BodyMapMuscleData } from './BodyMap';
+import { GROUP_OF } from '@/lib/goals';
+import { describeGroup, type BodyMapMuscleData } from './BodyMap';
 
 /**
  * BACK ZOOM VIEW
@@ -103,16 +104,11 @@ export function BackZoomView({ data, onClose }: BackZoomViewProps) {
   const [hovered, setHovered] = useState<Muscle | null>(null);
 
   // What to display in the hover/info area below the SVG
-  const hoverData = hovered ? data.find((d) => d.muscle === hovered) : null;
-  const hoverDescription = (() => {
-    if (!hovered) return null;
-    if (!hoverData || (hoverData.coverageScore === 0 && !hoverData.isWellCovered)) {
-      return 'Not hit yet';
-    }
-    if (hoverData.isWellCovered) return `Covered ✓ (${hoverData.coverageScore.toFixed(1)} / ${hoverData.threshold.toFixed(1)})`;
-    const pct = Math.round((hoverData.coverageScore / hoverData.threshold) * 100);
-    return `${pct}% covered (${hoverData.coverageScore.toFixed(1)} / ${hoverData.threshold.toFixed(1)})`;
-  })();
+  const hoverDescription =
+    hovered &&
+    (data.some((d) => d.muscle === hovered)
+      ? describeGroup(GROUP_OF[hovered], data)
+      : 'Not hit yet');
 
   return (
     <div className="space-y-4">

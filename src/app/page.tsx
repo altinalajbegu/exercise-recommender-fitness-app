@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -10,6 +10,7 @@ import { ensureActiveSplit, getTodayTargets, readActiveSplit } from '@/repositor
 import {
   getTodaySession,
   getSessionLogs,
+  getDayLogs,
   getWeekLogs,
   getTrainedDates,
   startSession,
@@ -22,11 +23,13 @@ import {
   updateSessionTargets,
   todayDate,
 } from '@/repositories/workout';
-import { regionCoverage, globalCoverage } from '@/lib/coverage';
 import { computeStreak, localDateStr } from '@/lib/streak';
-import { recommend, recommendForMuscle } from '@/lib/recommender';
-import { suggestedSchemeFor, defaultSetsFor, defaultRepsFor } from '@/lib/schemes';
-import { GYM_SETUPS } from '@/lib/equipment';
+import { previewSession, recommend, recommendForMuscle } from '@/lib/recommender';
+import { sessionCoverage } from '@/lib/coverage';
+import { planSettings } from '@/lib/sessionPlan';
+import { setsOf } from '@/lib/volume';
+import { GROUP_OF, MUSCLE_GROUPS } from '@/lib/goals';
+import { suggestedSchemeFor, defaultSetsFor, defaultRepsFor, repsToLog } from '@/lib/schemes';
 import { EXERCISES, getExercise } from '@/data/exercises';
 import { REGION_LABEL, MUSCLE_LABEL } from '@/data/muscles';
 import { CoverageView } from '@/components/CoverageView';
@@ -42,8 +45,9 @@ import type {
   WorkoutSession,
   LoggedExercise,
   DayOfWeek,
+  TrainingGoal,
+  UserProfile,
 } from '@/types';
-import type { MuscleRankingItem } from '@/components/MuscleRankingList';
 
 /**
  * TRAIN — the home tab and the app's centerpiece.
@@ -84,10 +88,11 @@ export default function TrainHome() {
     const session = await getTodaySession();
     const todayTargets = await getTodayTargets();
     const logs = session ? await getSessionLogs(session.id) : [];
+    const dayLogs = await getDayLogs(session?.date);
     const weekLogs = await getWeekLogs();
     const split = await readActiveSplit();
     const trainedDates = await getTrainedDates();
-    return { profile, session, todayTargets, logs, weekLogs, split, trainedDates };
+    return { profile, session, todayTargets, logs, dayLogs, weekLogs, split, trainedDates };
   });
 
   if (data === undefined) {
@@ -98,7 +103,7 @@ export default function TrainHome() {
     return <WelcomeGate />;
   }
 
-  const { profile, session, todayTargets, logs, weekLogs, split, trainedDates } = data;
+  const { profile, session, todayTargets, logs, dayLogs, weekLogs, split, trainedDates } = data;
 
   if (!session || session.endedAt) {
     return (
@@ -106,14 +111,25 @@ export default function TrainHome() {
         plannedTargets={todayTargets}
         previousEndedSession={session?.endedAt ? session : null}
         previousLogs={session?.endedAt ? logs : []}
+        profile={profile}
         split={split}
         trainedDates={trainedDates}
+        dayLogs={dayLogs}
         weekLogs={weekLogs}
       />
     );
   }
 
-  return <ActiveSessionView session={session} logs={logs} weekLogs={weekLogs} profile={profile} />;
+  return (
+    <ActiveSessionView
+      session={session}
+      logs={logs}
+      dayLogs={dayLogs}
+      weekLogs={weekLogs}
+      profile={profile}
+      split={split}
+    />
+  );
 }
 
 // ============================================================
@@ -161,15 +177,19 @@ function PreSessionView({
   plannedTargets,
   previousEndedSession,
   previousLogs,
+  profile,
   split,
   trainedDates,
+  dayLogs,
   weekLogs,
 }: {
   plannedTargets: MuscleRegion[];
   previousEndedSession: WorkoutSession | null;
   previousLogs: LoggedExercise[];
+  profile: UserProfile;
   split: WeeklySplit | null;
   trainedDates: Set<string>;
+  dayLogs: LoggedExercise[];
   weekLogs: LoggedExercise[];
 }) {
   const [selected, setSelected] = useState<Set<MuscleRegion>>(
@@ -230,7 +250,17 @@ function PreSessionView({
   }, [selected, todayLabel, plannedTargets]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chips = selectedArr.map((r) => REGION_CODE[r]);
-  const plannedSets = selected.size * 5;
+  // What the app would really suggest from here, start to finish.
+  const plannedSets = useMemo(
+    () =>
+      previewSession({
+        ...planSettings(profile, split),
+        targetRegions: Array.from(selected),
+        logged: dayLogs,
+        weekLogged: weekLogs,
+      }).reduce((sum, log) => sum + setsOf(log), 0),
+    [selected, dayLogs, weekLogs, profile, split]
+  );
   const estMin = Math.round(plannedSets * 3.5);
 
   const todayStr = todayDate();
@@ -322,10 +352,10 @@ function PreSessionView({
       )}
 
       {/* Weekly sets — what to focus on this week */}
-      <WeeklySetsChart weekLogs={weekLogs} />
+      <WeeklySetsChart weekLogs={weekLogs} goal={profile.goal} />
 
       {/* Volume over time — progress signal, collapsed by default */}
-      <VolumeTrend />
+      <VolumeTrend goal={profile.goal} />
 
       {/* History folded under today's view — scroll to reach it. */}
       <RecentSessions />
@@ -363,84 +393,63 @@ function setsEqual<T>(a: Set<T>, b: Set<T>): boolean {
 function ActiveSessionView({
   session,
   logs,
+  dayLogs,
   weekLogs,
   profile,
+  split,
 }: {
   session: import('@/types').WorkoutSession;
   logs: import('@/types').LoggedExercise[];
+  dayLogs: import('@/types').LoggedExercise[];
   weekLogs: import('@/types').LoggedExercise[];
   profile: import('@/types').UserProfile;
+  split: WeeklySplit | null;
 }) {
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
   const [editingTargets, setEditingTargets] = useState(false);
   const [focusedMuscle, setFocusedMuscle] = useState<Muscle | null>(null);
 
-  const coverage = useMemo(
-    () =>
-      session.targetRegions.length > 0
-        ? regionCoverage(session.targetRegions, logs)
-        : [],
-    [session.targetRegions, logs]
-  );
-
-  const bodyMapData = useMemo(() => {
-    if (session.targetRegions.length === 0) return [];
-    const targetSet = new Set(session.targetRegions);
-    const allCov = globalCoverage(logs);
-    return allCov.map((c) => ({
-      muscle: c.muscle,
-      region: c.region,
-      bestActivation: c.bestActivation,
-      coverageScore: c.coverageScore,
-      threshold: c.threshold,
-      isWellCovered: c.isWellCovered,
-      isInTarget: targetSet.has(c.region),
-    }));
-  }, [session.targetRegions, logs]);
-
-  const recommendations = useMemo<ExerciseRecommendation[]>(() => {
-    if (session.targetRegions.length === 0) return [];
-    const opts = {
+  const options = useMemo(
+    () => ({
+      ...planSettings(profile, split),
       targetRegions: session.targetRegions,
-      logged: logs,
-      available: GYM_SETUPS[profile.gym].equipment,
-      experienceLevel: profile.experience,
+      logged: dayLogs,
       weekLogged: weekLogs,
-      limit: 5,
-    };
-    return focusedMuscle
-      ? recommendForMuscle(focusedMuscle, opts)
-      : recommend(opts);
-  }, [session.targetRegions, logs, weekLogs, focusedMuscle, profile.gym, profile.experience]);
-
-  const rankingItems: MuscleRankingItem[] = coverage;
-
-  const incidentalItems: MuscleRankingItem[] = useMemo(() => {
-    return bodyMapData
-      .filter((d) => !d.isInTarget && d.coverageScore > 0)
-      .map((d) => ({
-        muscle: d.muscle,
-        region: d.region!,
-        bestActivation: d.bestActivation,
-        coverageScore: d.coverageScore,
-        threshold: d.threshold,
-        isWellCovered: d.isWellCovered,
-      }));
-  }, [bodyMapData]);
+    }),
+    [session.targetRegions, dayLogs, weekLogs, profile, split]
+  );
+  const { rankingItems, bodyData, incidentalItems, isComplete } = useMemo(
+    () => sessionCoverage(options),
+    [options]
+  );
+  const recommendations = useMemo<ExerciseRecommendation[]>(
+    () =>
+      focusedMuscle
+        ? recommendForMuscle(focusedMuscle, options)
+        : recommend({ ...options, limit: isComplete ? 3 : 5 }),
+    [options, focusedMuscle, isComplete]
+  );
+  const focusLabel = focusedMuscle && MUSCLE_GROUPS[GROUP_OF[focusedMuscle]].label;
+  const showComplete = isComplete && !focusedMuscle;
 
   const onMuscleListClick = (muscle: Muscle) => {
     setFocusedMuscle((prev) => (prev === muscle ? null : muscle));
   };
 
-  const onLog = async (exerciseId: string) => {
+  const lastLogAt = useRef(0);
+  const onLog = async (exerciseId: string, plannedSets?: number) => {
+    // A logged card can still be tapped while it animates out, so a double
+    // tap would count its sets twice.
+    if (Date.now() - lastLogAt.current < 600) return;
+    lastLogAt.current = Date.now();
     const ex = getExercise(exerciseId);
-    const scheme = ex ? suggestedSchemeFor(ex) : null;
-    // Pre-fill sets/reps so logging stays one tap: prefer "same as the
-    // last time you did this lift," else the suggested scheme defaults.
+    const scheme = ex ? suggestedSchemeFor(ex, profile.goal) : null;
+    // Pre-fill sets/reps so logging stays one tap. A recommendation logs
+    // the sets its card shows; a search result uses last time's.
     const last = await getLastEntryForExercise(exerciseId);
-    const sets = last?.sets ?? (scheme ? defaultSetsFor(scheme) : undefined);
-    const reps = last?.reps ?? (scheme ? defaultRepsFor(scheme) : undefined);
+    const sets = plannedSets ?? last?.sets ?? (scheme ? defaultSetsFor(scheme) : undefined);
+    const reps = scheme ? repsToLog(scheme, last?.reps) : last?.reps;
     await logExercise(session.id, exerciseId, { sets, reps });
     setFocusedMuscle(null);
   };
@@ -474,9 +483,6 @@ function ActiveSessionView({
     await endSession(session.id);
     router.push(`/workout/summary/${session.id}`);
   };
-
-  const allCovered =
-    coverage.length > 0 && coverage.every((c) => c.isWellCovered);
 
   return (
     <div className="space-y-6">
@@ -524,7 +530,7 @@ function ActiveSessionView({
       {session.targetRegions.length > 0 && (
         <CoverageView
           rankingItems={rankingItems}
-          bodyData={bodyMapData}
+          bodyData={bodyData}
           incidentalItems={incidentalItems}
           rankingMode="grouped"
           onMuscleListClick={onMuscleListClick}
@@ -535,7 +541,7 @@ function ActiveSessionView({
       <section>
         <div className="flex items-baseline justify-between mb-3">
           <h2 className="font-mono text-xs uppercase tracking-label text-faint">
-            {focusedMuscle ? `Best for ${MUSCLE_LABEL[focusedMuscle]}` : 'What to do next'}
+            {focusLabel ? `Best for ${focusLabel}` : 'What to do next'}
           </h2>
           {!searchOpen && (
             <button
@@ -550,7 +556,7 @@ function ActiveSessionView({
         {focusedMuscle && (
           <div className="rounded-xl bg-surface border border-line px-3 py-2 mb-3 text-sm flex items-center justify-between">
             <span className="text-content">
-              Showing exercises that target {MUSCLE_LABEL[focusedMuscle]}
+              Showing exercises that target {focusLabel}
             </span>
             <button
               onClick={() => setFocusedMuscle(null)}
@@ -570,28 +576,30 @@ function ActiveSessionView({
             onClose={() => setSearchOpen(false)}
             excludeIds={new Set(logs.map((l) => l.exerciseId))}
           />
-        ) : allCovered ? (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.92 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-            className="rounded-xl bg-surface border border-accent/40 p-4 text-sm"
-          >
-            <div className="font-semibold text-accent mb-1">Session complete ✓</div>
-            <div className="text-muted">
-              Every target muscle is covered. Tap End session, or keep going if
-              you have more in you.
-            </div>
-          </motion.div>
-        ) : recommendations.length === 0 ? (
-          <div className="text-sm text-muted italic">
-            No recommendations available. Try Search.
-          </div>
         ) : (
           <div className="space-y-2">
+            {showComplete && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                className="rounded-xl bg-surface border border-accent/40 p-4 text-sm"
+              >
+                <div className="font-semibold text-accent mb-1">Session complete ✓</div>
+                <div className="text-muted">
+                  Every target muscle has its sets for today. Tap End session
+                  {recommendations.length > 0 && ', or add one of these if you have more in you'}.
+                </div>
+              </motion.div>
+            )}
+            {recommendations.length === 0 && !showComplete && (
+              <div className="text-sm text-muted italic">
+                Nothing left to suggest{focusLabel && ` for ${focusLabel}`} today. Try Search.
+              </div>
+            )}
             <AnimatePresence mode="popLayout" initial={false}>
               {recommendations.map((rec) => (
-                <RecommendationCard key={rec.exercise.id} rec={rec} onLog={onLog} />
+                <RecommendationCard key={rec.exercise.id} rec={rec} goal={profile.goal} onLog={onLog} />
               ))}
             </AnimatePresence>
           </div>
@@ -615,7 +623,7 @@ function ActiveSessionView({
           </div>
           <div className="space-y-2">
             {logs.map((log) => (
-              <LoggedExerciseRow key={log.id} log={log} onUnlog={onUnlog} />
+              <LoggedExerciseRow key={log.id} log={log} goal={profile.goal} onUnlog={onUnlog} />
             ))}
           </div>
         </section>
@@ -637,13 +645,15 @@ function ActiveSessionView({
  */
 function LoggedExerciseRow({
   log,
+  goal,
   onUnlog,
 }: {
   log: LoggedExercise;
+  goal: TrainingGoal;
   onUnlog: (logId: string) => void;
 }) {
   const ex = getExercise(log.exerciseId);
-  const scheme = ex ? suggestedSchemeFor(ex) : null;
+  const scheme = ex ? suggestedSchemeFor(ex, goal) : null;
   const [sets, setSets] = useState(
     log.sets ?? (scheme ? defaultSetsFor(scheme) : 3)
   );
@@ -685,9 +695,9 @@ function LoggedExerciseRow({
         {scheme && (
           <span
             className="ml-auto font-mono text-[10px] uppercase tracking-label text-faint whitespace-nowrap"
-            title={`Suggested: ${scheme.display} — ${scheme.effort}`}
+            title={scheme.effort}
           >
-            sug {scheme.display}
+            aim {scheme.reps} reps
           </span>
         )}
       </div>
@@ -735,12 +745,14 @@ function Stepper({
 
 function RecommendationCard({
   rec,
+  goal,
   onLog,
 }: {
   rec: ExerciseRecommendation;
-  onLog: (exerciseId: string) => void;
+  goal: TrainingGoal;
+  onLog: (exerciseId: string, plannedSets: number) => void;
 }) {
-  const scheme = suggestedSchemeFor(rec.exercise);
+  const scheme = suggestedSchemeFor(rec.exercise, goal);
 
   return (
     <motion.div
@@ -770,13 +782,13 @@ function RecommendationCard({
               Suggested
             </span>
             <span className="text-content font-medium tabular-nums">
-              {scheme.display}
+              {rec.sets} × {scheme.reps}
             </span>
             <span className="text-faint text-[10px]">ⓘ</span>
           </div>
         </div>
         <motion.button
-          onClick={() => onLog(rec.exercise.id)}
+          onClick={() => onLog(rec.exercise.id, rec.sets)}
           whileTap={{ scale: 0.9 }}
           className="px-4 py-2 bg-accent text-accent-foreground text-sm font-semibold rounded-pill whitespace-nowrap"
         >

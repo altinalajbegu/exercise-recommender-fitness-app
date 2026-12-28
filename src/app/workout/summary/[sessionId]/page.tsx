@@ -4,21 +4,22 @@ import { use } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
 import {
+  getDayLogs,
   getSessionById,
   getSessionLogs,
+  getWeekLogs,
 } from '@/repositories/workout';
 import { getExercise } from '@/data/exercises';
-import { MUSCLE_LABEL, REGION_LABEL } from '@/data/muscles';
-import { regionCoverage, globalCoverage } from '@/lib/coverage';
+import { REGION_LABEL } from '@/data/muscles';
+import { getProfile } from '@/repositories/profile';
+import { readActiveSplit } from '@/repositories/split';
+import { sessionCoverage } from '@/lib/coverage';
+import { planSettings, type PlanOptions } from '@/lib/sessionPlan';
 import { CoverageView } from '@/components/CoverageView';
 import type {
-  Muscle,
-  MuscleRegion,
   WorkoutSession,
   LoggedExercise,
 } from '@/types';
-import type { BodyMapMuscleData } from '@/components/BodyMap';
-import type { MuscleRankingItem } from '@/components/MuscleRankingList';
 
 /**
  * WORKOUT SUMMARY PAGE
@@ -48,7 +49,14 @@ export default function WorkoutSummaryPage({ params }: SummaryProps) {
     const session = await getSessionById(sessionId);
     if (!session) return { session: null };
     const logs = await getSessionLogs(sessionId);
-    return { session, logs };
+    const options: PlanOptions = {
+      // Judged by today's profile and split: past ones aren't stored.
+      ...planSettings(await getProfile(), await readActiveSplit()),
+      targetRegions: session.targetRegions,
+      logged: await getDayLogs(session.date),
+      weekLogged: await getWeekLogs(session.date),
+    };
+    return { session, logs, options };
   }, [sessionId]);
 
   if (data === undefined) {
@@ -72,66 +80,33 @@ export default function WorkoutSummaryPage({ params }: SummaryProps) {
     );
   }
 
-  const { session, logs } = data;
-  return <SummaryContent session={session} logs={logs!} />;
+  const { session, logs, options } = data;
+  return <SummaryContent session={session} logs={logs!} options={options!} />;
 }
 
 function SummaryContent({
   session,
   logs,
+  options,
 }: {
   session: WorkoutSession;
   logs: LoggedExercise[];
+  options: PlanOptions;
 }) {
   // Sort exercises in the order they were performed
   const orderedLogs = [...logs].sort((a, b) => a.loggedAt - b.loggedAt);
 
-  // Build the body map snapshot — same data flow as the live workout
-  // page, just with the final logs frozen in place.
-  const coverage =
-    session.targetRegions.length > 0
-      ? regionCoverage(session.targetRegions, logs)
-      : [];
-
-  const bodyMapData: BodyMapMuscleData[] =
-    session.targetRegions.length > 0
-      ? (() => {
-          const targetSet = new Set(session.targetRegions);
-          const allCov = globalCoverage(logs);
-          return allCov.map((c) => ({
-            muscle: c.muscle,
-            region: c.region,
-            bestActivation: c.bestActivation,
-            coverageScore: c.coverageScore,
-            threshold: c.threshold,
-            isWellCovered: c.isWellCovered,
-            isInTarget: targetSet.has(c.region),
-          }));
-        })()
-      : [];
-
-  const rankingItems: MuscleRankingItem[] = coverage;
-
-  // Incidental items (non-target muscles that got stimulus)
-  const incidentalItems: MuscleRankingItem[] = bodyMapData
-    .filter((d) => !d.isInTarget && d.coverageScore > 0)
-    .map((d) => ({
-      muscle: d.muscle,
-      region: d.region!,
-      bestActivation: d.bestActivation,
-      coverageScore: d.coverageScore,
-      threshold: d.threshold,
-      isWellCovered: d.isWellCovered,
-    }));
+  // Same numbers as the live workout page.
+  const { rankingItems, bodyData, incidentalItems } = sessionCoverage(options);
 
   // Top 3 muscles by coverage (within target). Surfaces "you crushed
   // X today" as the headline reflection.
-  const topCovered = [...coverage]
+  const topCovered = [...rankingItems]
     .filter((c) => c.coverageScore > 0)
     .sort((a, b) => b.coverageScore - a.coverageScore)
     .slice(0, 3);
 
-  const totalCovered = coverage.filter((c) => c.isWellCovered).length;
+  const totalCovered = rankingItems.filter((c) => c.isWellCovered).length;
 
   return (
     <div className="space-y-6">
@@ -166,11 +141,17 @@ function SummaryContent({
           </h2>
           <div className="space-y-2">
             {topCovered.map((c) => (
-              <TopMuscleRow key={c.muscle} muscle={c.muscle} score={c.coverageScore} threshold={c.threshold} />
+              <TopMuscleRow
+                key={c.muscle}
+                label={c.label}
+                score={c.coverageScore}
+                threshold={c.threshold}
+                covered={c.isWellCovered}
+              />
             ))}
           </div>
           <div className="text-xs text-faint mt-3">
-            {totalCovered} of {coverage.length} target muscles fully covered
+            {totalCovered} of {rankingItems.length} target muscles got their sets
           </div>
         </section>
       )}
@@ -183,7 +164,7 @@ function SummaryContent({
           </h2>
           <CoverageView
             rankingItems={rankingItems}
-            bodyData={bodyMapData}
+            bodyData={bodyData}
             incidentalItems={incidentalItems}
             rankingMode="grouped"
           />
@@ -253,16 +234,17 @@ function SummaryContent({
 // ============================================================
 
 function TopMuscleRow({
-  muscle,
+  label,
   score,
   threshold,
+  covered,
 }: {
-  muscle: Muscle;
+  label: string;
   score: number;
   threshold: number;
+  covered: boolean;
 }) {
   const pct = Math.min(100, (score / threshold) * 100);
-  const covered = score >= threshold;
   const barColor = covered
     ? '#d1f43c'
     : pct >= 50
@@ -274,7 +256,7 @@ function TopMuscleRow({
   return (
     <div className="flex items-center gap-3 text-sm">
       <span className="w-32 sm:w-40 truncate font-medium">
-        {MUSCLE_LABEL[muscle]}
+        {label}
       </span>
       <div className="flex-1 h-2.5 bg-surface-muted rounded-full overflow-hidden">
         <div
@@ -283,9 +265,9 @@ function TopMuscleRow({
         />
       </div>
       <span className="text-sm tabular-nums font-semibold">
-        {score.toFixed(1)}
+        {score}
         <span className="text-xs text-faint font-normal">
-          /{threshold.toFixed(1)}
+          {threshold > 0 && `/${threshold}`} sets
         </span>
       </span>
     </div>

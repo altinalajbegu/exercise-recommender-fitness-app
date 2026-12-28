@@ -1,113 +1,64 @@
 import { describe, it, expect } from 'vitest';
-import {
-  computeWeeklyGroupVolume,
-  classifyVolume,
-  REGION_VOLUME_LANDMARKS,
-  MUSCLE_VOLUME_LANDMARKS,
-} from './coverage';
+import { countGroupSets, countLiftSets, countSectionSets, zoneOf, type SetLog } from './volume';
 import { computeWeeklyTrend, trainedWeekAverage } from './trends';
-import type { LoggedExercise, TrainingLogEntry } from '@/types';
+import type { TrainingLogEntry } from '@/types';
 
 /**
- * Locks the volume-landmark + trend logic added for the weekly-sets
- * upgrade and the volume-over-time chart, so future tuning can't
- * silently break the math the UI relies on.
+ * Locks the set counting that the recommender and every chart share, and the
+ * weekly buckets of the volume trend.
  */
 
-function log(exerciseId: string, order: number): LoggedExercise {
-  return { id: `l${order}`, exerciseId, sessionId: 's1', loggedAt: order };
-}
+const log = (exerciseId: string, sets?: number): SetLog => ({ exerciseId, sets });
 
-/** Same, but with an explicit logged set count. */
-function logN(exerciseId: string, order: number, sets: number): LoggedExercise {
-  return { id: `l${order}`, exerciseId, sessionId: 's1', loggedAt: order, sets };
-}
+describe('countGroupSets', () => {
+  it('counts a set 1 for the muscle it mainly trains and 0.5 for one it assists', () => {
+    const sets = countGroupSets([log('barbell_bench_press', 3)]);
+    expect(sets.get('chest')).toBe(3);
+    expect(sets.get('triceps')).toBe(1.5);
+    expect(sets.get('front_delts')).toBe(1.5);
+    expect(sets.has('quads')).toBe(false);
+  });
 
-describe('computeWeeklyGroupVolume — direct sets per muscle group', () => {
-  it('counts 3 sets per exercise toward each PRIMARY region', () => {
-    // bench (mid_chest primary) + incline (upper_chest primary) = two
-    // chest-primary lifts → 6 direct chest sets, nothing else direct.
-    const vol = computeWeeklyGroupVolume([
-      log('barbell_bench_press', 1),
+  it('counts a set once per group, however many of its sections it hits', () => {
+    // Bench trains mid, upper and lower chest. That's 4 chest sets, not 8.
+    expect(countGroupSets([log('barbell_bench_press', 4)]).get('chest')).toBe(4);
+    // Lats, mid traps and rhomboids are all "back".
+    expect(countGroupSets([log('barbell_row', 4)]).get('back')).toBe(4);
+  });
+
+  it('adds up repeats across the week, using the sets really done', () => {
+    const sets = countGroupSets([
+      log('barbell_bench_press', 5),
       log('incline_barbell_press', 2),
-    ]);
-    expect(vol.get('chest')).toBe(6);
-    expect(vol.get('triceps')).toBeUndefined(); // pressing triceps is secondary
-    expect(vol.get('legs')).toBeUndefined();
-  });
-
-  it('does NOT double-count an exercise primary on two heads of one group', () => {
-    // A single chest press is 3 chest sets, not 3-per-head.
-    const vol = computeWeeklyGroupVolume([log('barbell_bench_press', 1)]);
-    expect(vol.get('chest')).toBe(3);
-  });
-
-  it('counts duplicates across the week (bench Mon AND Thu = 6 sets)', () => {
-    const vol = computeWeeklyGroupVolume([
       log('barbell_bench_press', 1),
-      log('barbell_bench_press', 2),
     ]);
-    expect(vol.get('chest')).toBe(6);
+    expect(sets.get('chest')).toBe(8);
   });
 
-  it('attributes an isolation to only its own group', () => {
-    const vol = computeWeeklyGroupVolume([log('tricep_pushdown', 1)]);
-    expect(vol.get('triceps')).toBe(3);
-    expect(vol.get('chest')).toBeUndefined();
+  it('assumes 3 sets for logs from before sets were recorded', () => {
+    expect(countGroupSets([log('barbell_bench_press')]).get('chest')).toBe(3);
+  });
+
+  it('ignores exercises that no longer exist', () => {
+    expect(countGroupSets([log('deleted_exercise', 3)]).size).toBe(0);
   });
 });
 
-describe('computeWeeklyGroupVolume — honors per-log set counts', () => {
-  it('uses the recorded set count instead of the flat default', () => {
-    // Heavy 5-set bench + a quick 2-set incline = 7 direct chest sets,
-    // not the 6 the old flat-3 assumption produced.
-    const vol = computeWeeklyGroupVolume([
-      logN('barbell_bench_press', 1, 5),
-      logN('incline_barbell_press', 2, 2),
-    ]);
-    expect(vol.get('chest')).toBe(7);
-  });
-
-  it('falls back to 3 when a log predates set tracking', () => {
-    // log() has no `sets` — mirrors a pre-v3 record / legacy fixture.
-    const vol = computeWeeklyGroupVolume([log('barbell_bench_press', 1)]);
-    expect(vol.get('chest')).toBe(3);
-  });
+it('countSectionSets shows how a group’s sets are spread', () => {
+  const sets = countSectionSets([log('barbell_bench_press', 3), log('incline_barbell_press', 3)]);
+  expect(sets.get('mid_chest')).toBeGreaterThan(0);
+  expect(sets.get('upper_chest')).toBeGreaterThan(sets.get('lower_chest') ?? 0);
 });
 
-describe('classifyVolume — landmark zones', () => {
-  const chest = REGION_VOLUME_LANDMARKS.chest; // mev 10, mav 18, mrv 22
+it('countLiftSets counts every version of a main lift together', () => {
+  const sets = countLiftSets([log('deadlift', 3), log('romanian_deadlift', 2), log('leg_press', 4)]);
+  expect(sets.get('hinge')).toBe(5);
+  expect(sets.has('squat')).toBe(false); // a leg press isn't a squat
+});
 
-  it('is "under" below MEV', () => {
-    expect(classifyVolume(0, chest)).toBe('under');
-    expect(classifyVolume(9, chest)).toBe('under');
-  });
-
-  it('is "productive" from MEV through MRV inclusive', () => {
-    expect(classifyVolume(10, chest)).toBe('productive'); // exactly MEV
-    expect(classifyVolume(18, chest)).toBe('productive'); // MAV
-    expect(classifyVolume(22, chest)).toBe('productive'); // exactly MRV
-  });
-
-  it('is "over" past MRV', () => {
-    expect(classifyVolume(23, chest)).toBe('over');
-  });
-
-  it('keeps landmarks ordered mev < mav < mrv for every region', () => {
-    for (const lm of Object.values(REGION_VOLUME_LANDMARKS)) {
-      expect(lm.mev).toBeLessThan(lm.mav);
-      expect(lm.mav).toBeLessThan(lm.mrv);
-    }
-  });
-
-  it('keeps per-muscle (leg) landmarks ordered mev < mav < mrv', () => {
-    const entries = Object.values(MUSCLE_VOLUME_LANDMARKS);
-    expect(entries.length).toBeGreaterThan(0);
-    for (const lm of entries) {
-      expect(lm!.mev).toBeLessThan(lm!.mav);
-      expect(lm!.mav).toBeLessThan(lm!.mrv);
-    }
-  });
+it('zoneOf includes both ends of the range', () => {
+  const range = { min: 10, max: 18 };
+  expect([9.5, 10, 18, 18.5].map((sets) => zoneOf(sets, range))).toEqual(['below', 'in', 'in', 'above']);
 });
 
 describe('computeWeeklyTrend — weekly buckets over time', () => {
@@ -128,17 +79,18 @@ describe('computeWeeklyTrend — weekly buckets over time', () => {
     expect(last.isCurrent).toBe(true);
   });
 
-  it('sums total + per-region sets into the right week', () => {
+  it('sums total + per-group sets into the right week', () => {
     const buckets = computeWeeklyTrend(entries, 8, now);
     const current = buckets.find((b) => b.weekStart === '2026-06-15')!;
     expect(current.totalSets).toBe(9); // 3 bench logs × 3
-    expect(current.byRegion.chest).toBe(9);
-    expect(current.byRegion.legs).toBe(0);
+    expect(current.groupSets.get('chest')).toBe(9);
+    expect(current.groupSets.get('triceps')).toBe(4.5); // half credit
+    expect(current.groupSets.has('quads')).toBe(false);
 
     const prev = buckets.find((b) => b.weekStart === '2026-06-08')!;
     expect(prev.totalSets).toBe(3); // 1 squat × 3
-    expect(prev.byRegion.legs).toBe(3);
-    expect(prev.byRegion.chest).toBe(0);
+    expect(prev.groupSets.get('quads')).toBe(3);
+    expect(prev.groupSets.has('chest')).toBe(false);
   });
 
   it('leaves untrained weeks as zero buckets (gaps are the signal)', () => {
@@ -160,6 +112,6 @@ describe('computeWeeklyTrend — weekly buckets over time', () => {
     const buckets = computeWeeklyTrend(withSets, 8, now);
     const current = buckets.find((b) => b.weekStart === '2026-06-15')!;
     expect(current.totalSets).toBe(9); // 5 + 4, not 2×3
-    expect(current.byRegion.chest).toBe(9);
+    expect(current.groupSets.get('chest')).toBe(9);
   });
 });

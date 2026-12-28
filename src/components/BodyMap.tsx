@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 // @ts-ignore - react-body-highlighter types are inconsistent across versions
 import Model from 'react-body-highlighter';
 import type { Muscle, MuscleRegion, ActivationLevel } from '@/types';
-import { MUSCLE_LABEL } from '@/data/muscles';
+import { GROUP_OF, MUSCLE_GROUPS, type MuscleGroup } from '@/lib/goals';
 import {
   MUSCLE_TO_SLUG,
   SLUG_TO_MUSCLES,
@@ -17,16 +17,12 @@ import {
  *
  * Wraps react-body-highlighter with:
  *   - Anterior/posterior toggle
- *   - Weighted-average aggregation (multiple sub-muscles → one slug color)
+ *   - Weighted-average aggregation (multiple muscles → one slug color)
  *   - Click handler exposing the underlying internal muscles
  *   - "Zoom available" hint for slugs that have detail views (e.g., upper-back)
  *
- * AGGREGATION CHANGE FROM v1:
- * Previously we used MAX activation across sub-muscles. That misled users:
- * if biceps_long_head was primary but brachialis was cold, "biceps"
- * looked fully trained. Now we compute a progress ratio per sub-muscle
- * (currentScore / threshold), AVERAGE those ratios, and bucket the result.
- * A region that's half-trained looks half-trained.
+ * Progress is sets done ÷ sets to do today, counted per muscle GROUP: upper
+ * and mid chest share one number (see lib/coverage.ts).
  */
 
 // Color palette: blue→violet→pink heatmap, emerald for covered.
@@ -55,15 +51,14 @@ export interface BodyMapMuscleData {
   muscle: Muscle;
   region?: MuscleRegion; // optional — improves UX hints
   bestActivation?: ActivationLevel;
-  /** Weighted score from coverage engine. Used for aggregation. */
+  /** Sets this muscle's group had today. */
   coverageScore: number;
-  /** Per-muscle threshold from coverage engine. */
+  /** Sets that group should get today. */
   threshold: number;
   isWellCovered: boolean;
-  /** True if this muscle's region is in the user's session targets.
-   *  Target muscles render at full opacity; non-target (incidental
-   *  stimulus from compounds) render at half opacity to communicate
-   *  "you hit this, but it wasn't today's goal." */
+  /** True if this muscle's group has a target today. Target muscles render
+   *  in vivid colors; the rest (incidental stimulus from compounds) are
+   *  muted to say "you hit this, but it wasn't today's goal." */
   isInTarget?: boolean;
 }
 
@@ -78,13 +73,9 @@ interface BodyMapProps {
 
 /**
  * WEIGHTED AGGREGATION:
- * For each slug, compute the average progress ratio across its sub-muscles.
- * Bucket the result into a frequency tier (1-4) for the library.
- *
- * Why this matters: if "biceps" maps to long-head + short-head + brachialis,
- * and only long-head is covered, the average is 33% — render as tertiary
- * (light blue), NOT as primary. Honest signal: this region is one-third
- * trained, even though one specific muscle inside it is fully trained.
+ * A slug takes the average progress of its muscles that have a target today.
+ * Only when none do is it colored (muted) by the rest. Otherwise upper traps,
+ * which nobody is chasing, would keep a finished back day from turning green.
  */
 function aggregateBySlug(
   data: BodyMapMuscleData[]
@@ -92,52 +83,29 @@ function aggregateBySlug(
   BodyHighlighterSlug,
   { avgRatio: number; allCovered: boolean; isTarget: boolean }
 > {
-  // Group sub-muscle scores by slug. We track both the avg coverage
-  // ratio (for color tier) and how many sub-muscles are in-target
-  // (for opacity).
-  const grouped = new Map<
-    BodyHighlighterSlug,
-    {
-      ratios: number[];
-      coveredCount: number;
-      total: number;
-      targetCount: number;
-    }
-  >();
+  const grouped = new Map<BodyHighlighterSlug, BodyMapMuscleData[]>();
   for (const m of data) {
     const slug = MUSCLE_TO_SLUG[m.muscle];
-    const ratio = m.coverageScore / Math.max(0.01, m.threshold);
-    const entry =
-      grouped.get(slug) ?? { ratios: [], coveredCount: 0, total: 0, targetCount: 0 };
-    entry.ratios.push(ratio);
-    if (m.isWellCovered) entry.coveredCount += 1;
-    if (m.isInTarget) entry.targetCount += 1;
-    entry.total += 1;
-    grouped.set(slug, entry);
+    grouped.set(slug, [...(grouped.get(slug) ?? []), m]);
   }
 
   const out = new Map<
     BodyHighlighterSlug,
     { avgRatio: number; allCovered: boolean; isTarget: boolean }
   >();
-  grouped.forEach((value, slug) => {
-    const avg =
-      value.ratios.reduce((sum, r) => sum + r, 0) / value.ratios.length;
-    // A slug is "target" if at least half of its sub-muscles are in
-    // target regions. This handles edge cases like 'trapezius' where
-    // upper traps could be in shoulders region (target) and mid traps
-    // in back region (non-target) on a hypothetical day.
-    const isTarget = value.targetCount * 2 >= value.total;
+  grouped.forEach((muscles, slug) => {
+    const targets = muscles.filter((m) => m.isInTarget);
+    const shown = targets.length > 0 ? targets : muscles;
+    const ratios = shown.map((m) => m.coverageScore / Math.max(0.01, m.threshold));
     out.set(slug, {
-      avgRatio: avg,
-      allCovered: value.coveredCount === value.total && value.total > 0,
-      isTarget,
+      avgRatio: ratios.reduce((sum, r) => sum + r, 0) / ratios.length,
+      allCovered: shown.every((m) => m.isWellCovered),
+      isTarget: targets.length > 0,
     });
   });
   return out;
 }
 
-/** Bucket an average ratio into a library frequency tier (1-4). */
 /**
  * Bucket an average progress ratio into a library frequency tier (1-4).
  *
@@ -147,16 +115,13 @@ function aggregateBySlug(
  *   50-99% → pink (heavy work done, even if not yet "covered")
  *   100%+ → green (covered, recommender stops pushing)
  *
- * The 50% pink bucket is deliberate. With one primary exercise (score 3.0)
- * against a HIGH-tier threshold (4.0), the muscle sits at 75% — a state the
- * user FEELS as "I worked this a lot." The body map should reflect that
- * effort visually, even though the recommender will still suggest more
- * volume to cross the threshold. The user sees "I'm at 75% — I could keep
- * going OR move on to fresh muscles, my call." Honest signal, no false
- * "done" message, but no nagging at violet either.
+ * The 50% pink bucket is deliberate. After 3 of today's 5 sets a muscle sits
+ * at 60%, a state the user FEELS as "I worked this a lot." The body map
+ * should reflect that effort visually, even though the recommender will
+ * still suggest the rest.
  */
 function ratioToFrequency(ratio: number, allCovered: boolean): number | null {
-  if (allCovered) return 4;       // green — every sub-muscle covered
+  if (allCovered) return 4;       // green — every muscle covered
   if (ratio >= 0.5) return 3;     // pink — heavy work done (50%+)
   if (ratio >= 0.25) return 2;    // violet — moderate (25-50%)
   if (ratio > 0.0) return 1;      // blue — lightly trained (1-25%)
@@ -178,8 +143,6 @@ export function BodyMap({
       const baseFreq = ratioToFrequency(value.avgRatio, value.allCovered);
       if (baseFreq === null) return;
       // Frequencies 1-4 → target colors. 5-8 → incidental (muted) colors.
-      // The aggregateBySlug function determines isTarget by majority
-      // sub-muscle membership in target regions.
       const freq = value.isTarget ? baseFreq : baseFreq + 4;
       entries.push({ name: `_${slug}`, muscles: [slug], frequency: freq });
     });
@@ -304,19 +267,20 @@ function Legend() {
   );
 }
 
-/** Format a slug click into "Upper Chest: covered · Mid Chest: not hit" */
+/** "Chest: 3 of 5 sets", or "Front Delts: 1.5 sets" when it has no target. */
+export function describeGroup(group: MuscleGroup, data: BodyMapMuscleData[]): string {
+  const { label } = MUSCLE_GROUPS[group];
+  const d = data.find((x) => GROUP_OF[x.muscle] === group);
+  if (!d || d.coverageScore === 0) return `${label}: not hit`;
+  if (!d.isInTarget) return `${label}: ${d.coverageScore} ${d.coverageScore === 1 ? 'set' : 'sets'}`;
+  return `${label}: ${d.coverageScore} of ${d.threshold} sets${d.isWellCovered ? ' ✓' : ''}`;
+}
+
+/** Format a slug click into "Front Delts: 1.5 sets · Side Delts: not hit" */
 export function describeSlugClick(
   internalMuscles: Muscle[],
   data: BodyMapMuscleData[]
 ): string {
-  const byMuscle = new Map(data.map((d) => [d.muscle, d]));
-  return internalMuscles
-    .map((m) => {
-      const d = byMuscle.get(m);
-      if (!d || (d.coverageScore === 0 && !d.isWellCovered)) return `${MUSCLE_LABEL[m]}: not hit`;
-      if (d.isWellCovered) return `${MUSCLE_LABEL[m]}: covered ✓`;
-      const pct = Math.round((d.coverageScore / d.threshold) * 100);
-      return `${MUSCLE_LABEL[m]}: ${pct}%`;
-    })
-    .join(' · ');
+  const groups = new Set(internalMuscles.map((m) => GROUP_OF[m]));
+  return [...groups].map((group) => describeGroup(group, data)).join(' · ');
 }

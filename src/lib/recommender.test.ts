@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { recommend, recommendForMuscle } from './recommender';
-import { regionCoverage } from './coverage';
+import { planSession } from './sessionPlan';
 import { GYM_SETUPS } from './equipment';
 import type { LoggedExercise } from '@/types';
 
@@ -47,29 +47,31 @@ describe('recommender — off-target collateral (upright row on push day)', () =
   });
 });
 
-describe('coverage — target muscles need direct work (triceps spillover)', () => {
-  it('keeps targeted triceps OPEN after pressing-only (secondary) work', () => {
-    // Two presses give triceps enough SECONDARY score to clear the old LOW
-    // threshold (3.0 >= 2.0) — but with no direct work they should stay open.
-    const logged = [log('barbell_bench_press', 1), log('incline_barbell_press', 2)];
-    const cov = regionCoverage([...PUSH_DAY], logged);
-    const tri = cov.find((c) => c.muscle === 'triceps_lateral_head');
+describe('session plan — target muscles need direct work (triceps spillover)', () => {
+  const triceps = (logged: LoggedExercise[]) =>
+    planSession({
+      targetRegions: [...PUSH_DAY],
+      logged,
+      available: GYM_SETUPS.full_gym.equipment,
+    }).groups.find((g) => g.group === 'triceps')!;
 
-    expect(tri).toBeDefined();
-    expect(tri!.coverageScore).toBeGreaterThanOrEqual(2.0); // would be "covered" under old rule
-    expect(tri!.bestActivation).toBe('secondary'); // spillover only
-    expect(tri!.isWellCovered).toBe(false); // ...but not satisfied without direct work
+  it('keeps targeted triceps OPEN after pressing-only (secondary) work', () => {
+    // Four presses give triceps 6 half-counted sets, more than today's 5.
+    const tri = triceps([
+      log('barbell_bench_press', 1),
+      log('incline_barbell_press', 2),
+      log('overhead_press', 3),
+      log('dumbbell_bench_press', 4),
+    ]);
+    expect(tri.todaySets).toBeGreaterThan(tri.todayTarget);
+    expect(tri.bestActivation).toBe('secondary'); // spillover only
+    expect(tri.isDone).toBe(false);
   });
 
-  it('marks targeted triceps COVERED once a direct (primary) exercise is logged', () => {
-    const logged = [
-      log('barbell_bench_press', 1),
-      log('close_grip_bench_press', 2), // triceps PRIMARY — direct work
-    ];
-    const cov = regionCoverage([...PUSH_DAY], logged);
-    const tri = cov.find((c) => c.muscle === 'triceps_lateral_head');
-
-    expect(tri!.bestActivation).toBe('primary');
-    expect(tri!.isWellCovered).toBe(true);
+  it('wants an isolation exercise too: presses barely grow the long head', () => {
+    const presses = [log('barbell_bench_press', 1), log('close_grip_bench_press', 2)];
+    expect(triceps(presses).bestActivation).toBe('primary');
+    expect(triceps(presses).isDone).toBe(false);
+    expect(triceps([...presses, log('overhead_tricep_extension', 3)]).isDone).toBe(true);
   });
 });

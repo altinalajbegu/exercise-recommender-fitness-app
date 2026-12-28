@@ -1,5 +1,5 @@
 import { db } from './db';
-import { SETS_PER_LOGGED_EXERCISE } from '@/lib/coverage';
+import { DEFAULT_SETS } from '@/lib/goals';
 import type {
   WorkoutSession,
   LoggedExercise,
@@ -39,9 +39,10 @@ export function todayDate(): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
-/** ISO date for N days ago (local). Used for weekly aggregation. */
-export function dateNDaysAgo(n: number): string {
-  const d = new Date();
+/** ISO date for N days ago (local), or N days before `from`. Used for
+ *  weekly aggregation. */
+export function dateNDaysAgo(n: number, from?: string): string {
+  const d = from ? new Date(from + 'T00:00:00') : new Date();
   d.setDate(d.getDate() - n);
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -165,7 +166,7 @@ export async function logExercise(
     sessionId,
     exerciseId,
     loggedAt: Date.now(),
-    sets: entry.sets ?? SETS_PER_LOGGED_EXERCISE,
+    sets: entry.sets ?? DEFAULT_SETS,
     reps: entry.reps,
   };
   await db.loggedExercises.add(log);
@@ -247,22 +248,34 @@ export async function getSessionLogs(
 }
 
 /**
- * All logged exercises in the past 7 days. Used by the recommender
- * for weekly volume bias.
- *
+ * All logged exercises in the 7 days up to and including `endDate`. Used to
+ * count weekly sets: today's for the recommender, a past session's own week
+ * for its summary.
+ */
+export async function getWeekLogs(endDate: string = todayDate()): Promise<LoggedExercise[]> {
+  return getLogsBetween(dateNDaysAgo(6, endDate), endDate);
+}
+
+/** All logged exercises on one date, over all its sessions: ending a
+ *  session by accident doesn't make the app ask for its sets again. */
+export async function getDayLogs(date: string = todayDate()): Promise<LoggedExercise[]> {
+  const logs = await getLogsBetween(date, date);
+  return logs.sort((a, b) => a.loggedAt - b.loggedAt);
+}
+
+/**
  * Implementation note: we filter by sessionId-via-session-date rather
  * than indexing dates on logs directly. The reason: logs inherit
  * their date from the session they belong to. If a session ends at
  * 11:59pm and a log timestamps at 12:01am, we still want it counted
  * with the session's date, not the log's calendar day.
  */
-export async function getWeekLogs(): Promise<LoggedExercise[]> {
-  const since = dateNDaysAgo(6); // past 7 days INCLUDING today
-  const recentSessions = await db.sessions
+async function getLogsBetween(firstDate: string, lastDate: string): Promise<LoggedExercise[]> {
+  const sessions = await db.sessions
     .where('date')
-    .aboveOrEqual(since)
+    .between(firstDate, lastDate, true, true)
     .toArray();
-  const sessionIds = recentSessions.map((s) => s.id);
+  const sessionIds = sessions.map((s) => s.id);
   if (sessionIds.length === 0) return [];
   return await db.loggedExercises
     .where('sessionId')

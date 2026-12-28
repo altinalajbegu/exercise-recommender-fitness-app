@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { hasProfile, saveProfile } from '@/repositories/profile';
 import { TrainingSetupFields } from '@/components/TrainingSetupFields';
-import type { ExperienceLevel, GymSetup } from '@/types';
+import { DEFAULT_GOAL } from '@/lib/goals';
+import type { ExperienceLevel, GymSetup, TrainingGoal } from '@/types';
 
 /**
- * Onboarding: two taps. Everything else (name, split, theme) lives in
+ * Onboarding: three taps. Everything else (name, split, theme) lives in
  * Profile and has sensible defaults.
  */
 export default function OnboardingPage() {
@@ -26,7 +27,8 @@ export default function OnboardingPage() {
     };
   }, [router]);
 
-  const [setup, setSetup] = useState<{ gym: GymSetup; experience: ExperienceLevel }>({
+  const [setup, setSetup] = useState<{ goal: TrainingGoal; gym: GymSetup; experience: ExperienceLevel }>({
+    goal: DEFAULT_GOAL,
     gym: 'full_gym',
     experience: 'intermediate',
   });
@@ -43,11 +45,12 @@ export default function OnboardingPage() {
           Set up<span className="text-accent">.</span>
         </h1>
         <p className="text-sm text-muted mt-1">
-          Two questions so recommendations fit your gym. Change them anytime in Profile.
+          Three questions so recommendations fit your goal and gym. Change them anytime in Profile.
         </p>
       </header>
 
       <TrainingSetupFields
+        goal={setup.goal}
         gym={setup.gym}
         experience={setup.experience}
         onChange={(patch) => setSetup((s) => ({ ...s, ...patch }))}

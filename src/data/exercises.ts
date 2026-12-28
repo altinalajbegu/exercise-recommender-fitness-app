@@ -897,23 +897,6 @@ export const EXERCISES: Exercise[] = [
     notes: 'More quad-dominant than back squat. Punishing on wrists/upper back if mobility is poor.',
   },
   {
-    id: 'goblet_squat',
-    name: 'Goblet Squat',
-    type: 'compound',
-    pattern: 'squat',
-    difficulty: 'beginner',
-    activations: [
-      // ExRx files this as Dumbbell Front Squat (Target: quadriceps);
-      // tagged like front_squat minus the heavy-load erector/abs entries.
-      { muscle: 'quads', level: 'primary' },
-      { muscle: 'glutes', level: 'secondary' },
-      { muscle: 'adductors', level: 'secondary' },
-    ],
-    equipment: ['dumbbell'],
-    alternativeIds: ['front_squat', 'barbell_squat'],
-    notes: 'Hold one dumbbell vertically against your chest. The front load keeps you upright: the easiest way to learn a deep squat, and still a real quad builder.',
-  },
-  {
     id: 'leg_press',
     name: 'Leg Press',
     type: 'compound',
@@ -942,6 +925,25 @@ export const EXERCISES: Exercise[] = [
     ],
     equipment: ['hack_squat'],
     alternativeIds: ['barbell_squat', 'leg_press'],
+  },
+  // Listed after the leg press and hack squat on purpose: equal scores go to
+  // the first one listed, and those can be loaded heavier.
+  {
+    id: 'goblet_squat',
+    name: 'Goblet Squat',
+    type: 'compound',
+    pattern: 'squat',
+    difficulty: 'beginner',
+    activations: [
+      // ExRx files this as Dumbbell Front Squat (Target: quadriceps);
+      // tagged like front_squat minus the heavy-load erector/abs entries.
+      { muscle: 'quads', level: 'primary' },
+      { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'adductors', level: 'secondary' },
+    ],
+    equipment: ['dumbbell'],
+    alternativeIds: ['front_squat', 'barbell_squat'],
+    notes: 'Hold one dumbbell vertically against your chest. The front load keeps you upright: the easiest way to learn a deep squat, and still a real quad builder.',
   },
   {
     id: 'bulgarian_split_squat',
@@ -1341,7 +1343,7 @@ export const EXERCISES: Exercise[] = [
     name: 'Good Morning',
     type: 'compound',
     pattern: 'hinge',
-    difficulty: 'intermediate',
+    difficulty: 'advanced',
     activations: [
       { muscle: 'hamstrings', level: 'primary' },
       { muscle: 'glutes', level: 'primary' },

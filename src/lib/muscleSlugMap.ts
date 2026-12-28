@@ -11,8 +11,8 @@ import type { Muscle } from '@/types';
  *   - Multiple internal muscles can map to the same display slug
  *     (e.g., upper_chest, mid_chest, lower_chest → 'chest')
  *   - We aggregate activation data per slug for visual display
- *   - The detailed muscle list view (next to the body map) shows
- *     all 27 muscles with their fine-grained activations
+ *   - The muscle list next to the body map shows one row per muscle
+ *     group (lib/goals.ts)
  *
  * Library's available slugs:
  *   trapezius, upper-back, lower-back, chest,
@@ -113,7 +113,7 @@ export const SLUG_NOTES: Partial<Record<BodyHighlighterSlug, string>> = {
   'upper-back':
     "Lats, rhomboids, and lower traps live here. List below shows which.",
   chest:
-    "Upper, mid, and lower chest share this region. See the list for individual coverage.",
+    "Upper, mid, and lower chest share one target.",
   biceps: 'Includes brachialis (sits under the biceps).',
 };
 

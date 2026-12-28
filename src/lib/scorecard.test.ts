@@ -93,10 +93,7 @@ describe('scorecard — session quality', () => {
     expect(simulate(PULL).slice(0, 3).some((id) => pattern(id) === 'vertical_pull')).toBe(true);
   });
 
-  // Known gap: once lats + biceps are covered, the tail of a 6-exercise
-  // pull day fills accessory traps (Kelso shrug, then shrug). Milder than
-  // the late rack pull it replaced; a coach would add a second row.
-  it.fails('pull day has at most one trap isolation (shrug / kelso / upright row)', () => {
+  it('pull day has at most one trap isolation (shrug / kelso / upright row)', () => {
     expect(simulate(PULL).filter((id) => TRAP_ISOLATION.has(id)).length).toBeLessThanOrEqual(1);
   });
 
@@ -132,8 +129,8 @@ describe('scorecard — session quality', () => {
   });
 });
 
-describe('scorecard — known ranking gaps', () => {
-  it.fails('arms day gives triceps at least two exercises', () => {
+describe('scorecard — former ranking gaps', () => {
+  it('arms day gives triceps at least two exercises', () => {
     const s = simulate(['biceps', 'triceps'], 'full_gym', 'intermediate', 6);
     expect(s.filter((id) => primaryRegions(id).has('triceps')).length).toBeGreaterThanOrEqual(2);
   });
