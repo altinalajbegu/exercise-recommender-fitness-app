@@ -154,9 +154,8 @@ function fitsRegions(ex: Exercise, regions: MuscleRegion[]): boolean {
 
 /** Same pattern AND same prime movers (split squat → walking lunge), or two
  *  versions of one main lift (deadlift → RDL). Stricter than the
- *  recommender's areVariants(), which also groups "reasonable swaps" (hip
- *  thrust for an RDL). */
-function sameMovement(a: Exercise, b: Exercise): boolean {
+ *  recommender's isNearDuplicate(), which allows small differences. */
+export function sameMovement(a: Exercise, b: Exercise): boolean {
   const primaries = (e: Exercise) =>
     e.activations.filter((x) => x.level === 'primary').map((x) => x.muscle).sort().join();
   const lift = mainLiftOf(a.id);

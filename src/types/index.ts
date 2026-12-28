@@ -170,6 +170,10 @@ export interface Exercise {
   // E.g., barbell bench press needs [barbell, bench_flat].
   equipment: Equipment[];
 
+  // Done one arm or leg at a time, so one set is really two and takes
+  // longer. Leave it out if both sides can work together.
+  oneSide?: true;
+
   // Brief one-liner shown in the recommendation card. Why this
   // exercise is worth doing. NOT marketing fluff — actual technique
   // or anatomical insight.

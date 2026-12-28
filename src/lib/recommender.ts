@@ -8,7 +8,6 @@ import type {
 import { getExercise } from '@/data/exercises';
 import { MUSCLE_LABEL } from '@/data/muscles';
 import {
-  BIG_LIFTS,
   GOALS,
   GROUP_OF,
   growthValue,
@@ -16,7 +15,6 @@ import {
   MAX_GROUP_SETS_PER_SESSION,
   MUSCLE_GROUPS,
   SET_CREDIT,
-  type BigLift,
 } from './goals';
 import { suggestedSchemeFor } from './schemes';
 import {
@@ -24,6 +22,7 @@ import {
   isPrimaryOn,
   MAX_SETS_PER_EXERCISE,
   planSession,
+  sameMovement,
   usableExercises,
   type GroupStatus,
   type OpenLift,
@@ -53,13 +52,15 @@ import { groupLevels, setsOf } from './volume';
  * only makes sure a session cut short has done the big muscles.
  *
  * Within 2 and 3, by score:
- *   - Big lift: a head start for the day's press, row, squat and so on
- *   - Set value: gain from the next sets along the growth curve
+ *   - Set value: gain from the next sets along the growth curve, added up
+ *     over every muscle the exercise trains
  *   - First direct exercise for a muscle today
  *   - Section steer: the angle this group has had least of
  *   - Sequencing: open with compounds, never an advanced one late
  *   - New movement pattern
  *   - Off-target cost and week-to-week variety
+ * A press, row, pull-up, squat or hinge gets no points for being one. They
+ * usually come first because each set trains the most unfinished muscle.
  *
  * Near-duplicates are then collapsed, so the top N are N distinct ideas.
  * Each comes with its swaps (swaps.ts). One the user already swapped is
@@ -92,9 +93,6 @@ const SECTION_STEER_BONUS = 1.5;
 // For the brachialis, no study found settles it.
 const MINOR_SECTIONS: ReadonlySet<Muscle> = new Set<Muscle>(['lower_chest', 'brachialis']);
 const MINOR_SECTION_PENALTY = 1.5;
-// Enough to put any squat, even a leg press, ahead of a split squat, which
-// scores on three muscles at once.
-const BIG_LIFT_BONUS = 6.0;
 // Large muscles only: a row after a pulldown, a hinge after a squat.
 const NEW_PATTERN_BONUS = 1.5;
 // Big enough that a chest day opens with a press, not a cable fly.
@@ -156,21 +154,6 @@ function activeGroups(plan: SessionPlan): GroupStatus[] {
   );
 }
 
-/** The big lift this exercise would be today, unless one like it was already
- *  done or skipped, or today is complete and only extras are left. */
-function openBigLift(exercise: Exercise, options: RecommenderOptions, plan: SessionPlan): BigLift | undefined {
-  if (plan.isComplete) return undefined;
-  const matches = (ex: Exercise | undefined, lift: BigLift) =>
-    ex?.type === 'compound' && ex.pattern === lift.pattern && groupLevels(ex).get(lift.group) === 'primary';
-  const settled = [...options.logged.map((l) => l.exerciseId), ...(options.skipped ?? [])].map(getExercise);
-  return BIG_LIFTS.find(
-    (lift) =>
-      options.targetRegions.includes(MUSCLE_GROUPS[lift.group].region) &&
-      matches(exercise, lift) &&
-      !settled.some((ex) => matches(ex, lift))
-  );
-}
-
 /** Sets to do of this exercise now. Large or multi-section muscles spread
  *  their sets over several exercises; a small single muscle (side delts,
  *  calves) gets them all in one, so nobody walks to a station for two. */
@@ -180,10 +163,10 @@ function setsToDo(exercise: Exercise, logged: LoggedExercise[], plan: SessionPla
     .map((g) => {
       const { large, muscles } = MUSCLE_GROUPS[g.group];
       const need = Math.round(g.todayTarget - g.todaySets);
-      // Six is 3 + 3 for chest or back. Legs also get half-sets from each
-      // other's lifts, so 4 is enough and saves a third leg exercise.
-      const splitsEvenly = need === 5 || (need === 6 && muscles.length > 1);
-      if (large || muscles.length > 1) return splitsEvenly ? 3 : Math.min(4, need);
+      // Without another movement for it here (hamstrings with just dumbbells),
+      // do them all now instead of coming back for more of the same.
+      if (g.options.every((ex) => sameMovement(ex, exercise))) return Math.min(MAX_SETS_PER_EXERCISE, need);
+      if (large || muscles.length > 1) return need === 5 || need === 6 ? 3 : Math.min(4, need);
       return Math.min(exercise.type === 'compound' ? 4 : MAX_SETS_PER_EXERCISE, need);
     });
   const already = logged.filter((l) => l.exerciseId === exercise.id).reduce((sum, l) => sum + setsOf(l), 0);
@@ -246,11 +229,9 @@ function scoreExercise(
   }
 
   // 3. SEQUENCING — heavy and complex while fresh.
-  const bigLift = openBigLift(exercise, options, plan);
-  if (bigLift) score += BIG_LIFT_BONUS;
   if (compound && (position === 0 || (position === 1 && trainsLarge))) {
     score += EARLY_COMPOUND_BONUS;
-    reasons.push(`${bigLift ? `Your ${bigLift.label} for today` : 'Compound lift'} — best done early while you're fresh`);
+    reasons.push("Compound lift — best done early while you're fresh");
   } else if (compound && exercise.difficulty === 'advanced') {
     score -= LATE_ADVANCED_COMPOUND_PENALTY;
   }
@@ -292,6 +273,12 @@ function scoreExercise(
     trainsLarge,
   };
 }
+
+/** Best score first. Between equals, the one that trains both sides at once:
+ *  the growth is comparable and it takes less time
+ *  (https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772). */
+const byScore = (a: ScoredExercise, b: ScoredExercise) =>
+  b.score - a.score || Number(a.exercise.oneSide ?? false) - Number(b.exercise.oneSide ?? false);
 
 function humanPattern(p: MovementPattern): string {
   const map: Record<MovementPattern, string> = {
@@ -445,8 +432,8 @@ export function recommend(options: RecommenderOptions): ExerciseRecommendation[]
   const ranked = plan.isComplete
     ? scored
         .filter((s) => s.score >= MIN_EXTRA_SCORE && isNewMovement(s.exercise, afterLifts.logged))
-        .sort((a, b) => b.score - a.score)
-    : scored.sort((a, b) => Number(b.trainsLarge) - Number(a.trainsLarge) || b.score - a.score);
+        .sort(byScore)
+    : scored.sort((a, b) => Number(b.trainsLarge) - Number(a.trainsLarge) || byScore(a, b));
   const isOptional = plan.isComplete || lifts.length > 0;
   const fullMatch = isOptional ? FULL_MATCH_SCORE : 0;
   return [...lifts, ...toRecommendations(ranked, limit - lifts.length, fullMatch, afterLifts, score)];
@@ -471,7 +458,7 @@ export function recommendForMuscle(muscle: Muscle, options: RecommenderOptions):
     exercises
       .filter((ex) => !isOpenLift(ex))
       .map(score)
-      .sort((a, b) => b.score - a.score)
+      .sort(byScore)
   );
   const lifts = openLifts.map((l) => recommendLift(l, options)).slice(0, limit);
   const isOptional = tapped.isDone || lifts.length > 0;

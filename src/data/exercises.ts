@@ -376,6 +376,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_flat'],
+    oneSide: true,
     notes: 'Pull toward hip for lat bias, toward armpit for upper back bias.',
   },
   {
@@ -538,6 +539,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'upper_traps', level: 'tertiary' },
     ],
     equipment: ['cable'],
+    oneSide: true,
     notes: 'Constant tension across the bottom range that dumbbells lose.',
   },
   {
@@ -834,7 +836,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'advanced',
     activations: [
       { muscle: 'quads', level: 'primary' },
-      { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'glutes', level: 'primary' },
       { muscle: 'adductors', level: 'secondary' },
       { muscle: 'erectors', level: 'secondary' },
       { muscle: 'rectus_abdominis', level: 'secondary' },
@@ -850,7 +852,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'quads', level: 'primary' },
-      { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'glutes', level: 'primary' },
       { muscle: 'adductors', level: 'secondary' },
       { muscle: 'hamstrings', level: 'tertiary' },
     ],
@@ -865,7 +867,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'quads', level: 'primary' },
-      { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'glutes', level: 'primary' },
       { muscle: 'adductors', level: 'secondary' },
     ],
     equipment: ['hack_squat'],
@@ -882,7 +884,7 @@ export const EXERCISES: Exercise[] = [
       // ExRx files this as Dumbbell Front Squat (Target: quadriceps);
       // tagged like front_squat minus the heavy-load erector/abs entries.
       { muscle: 'quads', level: 'primary' },
-      { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'glutes', level: 'primary' },
       { muscle: 'adductors', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
@@ -898,9 +900,10 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'quads', level: 'primary' },
       { muscle: 'glutes', level: 'primary' },
       { muscle: 'adductors', level: 'secondary' },
-      { muscle: 'hamstrings', level: 'secondary' },
+      { muscle: 'hamstrings', level: 'tertiary' },
     ],
     equipment: ['dumbbell', 'bench_flat'],
+    oneSide: true,
     notes: 'Long-stance bias glutes; short stance biases quads. The most under-loaded effective leg movement.',
   },
   {
@@ -912,10 +915,11 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'quads', level: 'primary' },
       { muscle: 'glutes', level: 'primary' },
-      { muscle: 'hamstrings', level: 'secondary' },
+      { muscle: 'hamstrings', level: 'tertiary' },
       { muscle: 'adductors', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
+    oneSide: true,
   },
   {
     id: 'leg_extension',
@@ -1012,6 +1016,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'calves', level: 'primary' },
     ],
     equipment: ['dumbbell'],
+    oneSide: true,
     notes: 'Ball of one foot on a step, dumbbell in the same-side hand, other hand on a wall. Sink into a full stretch at the bottom of every rep.',
   },
 
@@ -1067,6 +1072,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'transverse_abdominis', level: 'secondary' },
     ],
     equipment: ['cable'],
+    oneSide: true,
   },
   {
     id: 'russian_twist',
@@ -1116,6 +1122,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['barbell', 'landmine'],
+    oneSide: true,
   },
   {
     id: 'rack_pull',
@@ -1179,6 +1186,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
+    oneSide: true,
   },
   {
     id: 'jm_press',
@@ -1207,6 +1215,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
+    oneSide: true,
     notes: 'Specifically targets brachialis — drives arm thickness',
   },
 
@@ -1280,6 +1289,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'hamstrings', level: 'secondary' },
     ],
     equipment: ['cable'],
+    oneSide: true,
   },
   {
     id: 'nordic_curl',
@@ -1368,6 +1378,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'glutes', level: 'secondary' }, // glute medius cross-recruits
     ],
     equipment: ['cable'],
+    oneSide: true,
     notes: 'Ankle strap, stand sideways to cable, abduct leg out',
   },
   {

@@ -302,11 +302,11 @@ short-moment-arm heads (close-grip component) hard. Kept.
 | Exercise | Verdict | Change |
 |---|---|---|
 | barbell_squat | ✏️ | hamstrings secondary→tertiary |
-| front_squat | ✏️ | + adductors secondary |
-| leg_press | ✓ | — |
-| hack_squat_machine | ✓ | — |
-| bulgarian_split_squat | ✓ | — |
-| walking_lunge | ✓ | — |
+| front_squat | ✏️ | + adductors secondary; glutes revised 2026-12-28 |
+| leg_press | ✓ | glutes revised 2026-12-28 |
+| hack_squat_machine | ✓ | glutes revised 2026-12-28 |
+| bulgarian_split_squat | ✓ | hamstrings revised 2026-12-28 |
+| walking_lunge | ✓ | hamstrings revised 2026-12-28 |
 | leg_extension | ✓ | — |
 | leg_curl_lying | ✓ | — |
 | seated_leg_curl | ✓ | — |
@@ -532,3 +532,53 @@ shortens the long head, so tagged exactly like `tricep_pushdown`
 
 **dumbbell_calf_raise** — ExRx single-leg calf raise: Target
 gastrocnemius, Synergist soleus; both are our `calves`.
+
+---
+
+## REVISION — 2026-12-28 (leg lifts, checked against growth studies)
+
+The split squat outscored every squat because it was tagged as training
+three muscles. Six tags changed:
+
+| Exercise | Change |
+|---|---|
+| bulgarian_split_squat, walking_lunge | hamstrings secondary→tertiary |
+| leg_press, front_squat, hack_squat_machine, goblet_squat | glutes secondary→primary |
+
+**Split squat and lunge hamstrings** — now the same as the back squat, for
+the same reason (the length-change test). No study found measured
+hamstring growth from either lift, so this is inferred:
+
+- The same hip and knee action on two legs grew no hamstrings in
+  [10 weeks of squats](https://link.springer.com/article/10.1007/s00421-019-04181-y)
+  (17 men) and little to none in
+  [9 weeks](https://pmc.ncbi.nlm.nih.gov/articles/PMC10593473/) (34 untrained
+  adults).
+- In lunges the hamstrings
+  [never worked while lengthening](https://lup.lub.lu.se/record/9ebdb3bb-a4d5-428d-bf18-9f9d0439c22f)
+  (5 athletes).
+- In split squats the biceps femoris reached 14–23% of its maximum and the
+  outer quad 75–105%
+  ([21 athletes](https://pmc.ncbi.nlm.nih.gov/articles/PMC12382192/)).
+
+Against it: hamstrings were
+[more active in a single-leg squat than a two-leg one](https://pubmed.ncbi.nlm.nih.gov/20231745/)
+(11 athletes), and
+[walking lunges raised hamstring strength](https://pubmed.ncbi.nlm.nih.gov/19387378/)
+in soccer players. A trial that measures hamstring growth would settle it.
+
+**Leg press glutes** — in
+[12 weeks of leg presses](https://doi.org/10.1249/MSS.0000000000003957) the
+gluteus maximus grew 15.4% and the quads 4.9% (MRI, 17 untrained adults), so
+"assists" undersold it.
+
+**Front, hack and goblet squat glutes** — front squats worked the glutes as
+much as back squats in two EMG studies
+([13 women](https://pubmed.ncbi.nlm.nih.gov/26252837/),
+[10 bodybuilders](https://pmc.ncbi.nlm.nih.gov/articles/PMC7831128)). Nothing
+found for the hack or goblet squat: they follow the leg press and front squat.
+
+**Still open: hip_thrust hamstrings** (secondary). The 9-week trial above
+found little to no hamstring growth from hip thrusts too. Not changed here: it
+doesn't affect which lift comes first, and it would leave hip thrusts without
+a swap.

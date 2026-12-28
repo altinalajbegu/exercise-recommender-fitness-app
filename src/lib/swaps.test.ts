@@ -30,11 +30,18 @@ describe('big lifts come first because they score best', () => {
     expect(patterns(LEGS).slice(0, 2).sort()).toEqual(['hinge', 'squat']);
   });
 
-  it('skipping one drops the head start of its whole movement, and undoing brings it back', () => {
-    expect(ids(options(LEGS))[0]).toBe('barbell_squat');
+  it('a split squat is worth as much per set, so the ones that train both legs at once go first', () => {
+    const [squat, hinge, splitSquat] = recommend(options(LEGS));
+    expect([squat, hinge, splitSquat].map((r) => r.exercise.id)).toEqual([
+      'barbell_squat', 'romanian_deadlift', 'bulgarian_split_squat',
+    ]);
+    expect(splitSquat.score).toBe(squat.score);
+  });
+
+  it('skipping one hides every version of it for today, and the next big lift moves up', () => {
     const skipped = recommend(options(LEGS, { skipped: ['barbell_squat'], limit: 10 }));
     expect(skipped[0].exercise.pattern).toBe('hinge');
-    expect(skipped.slice(0, 2).some((r) => r.exercise.pattern === 'squat')).toBe(false);
+    expect(skipped.some((r) => r.exercise.pattern === 'squat')).toBe(false);
   });
 
   it.each(['growth', 'strength'] as const)('%s: a day still completes when every big lift is skipped', (goal) => {

@@ -1,4 +1,4 @@
-import type { ActivationLevel, MovementPattern, Muscle, MuscleRegion, TrainingGoal } from '@/types';
+import type { ActivationLevel, Muscle, MuscleRegion, TrainingGoal } from '@/types';
 
 /**
  * TRAINING RULES — the one place to edit muscle groups, set targets,
@@ -169,32 +169,6 @@ export const MAX_GROUP_SETS_PER_SESSION = 11;
 export const DIRECT_DAYS_PER_WEEK = 2;
 /** Used when the split doesn't say how often a region is trained. */
 export const DEFAULT_SESSIONS_PER_WEEK = 2;
-
-// ============================================================
-// BIG LIFTS — what a day usually opens with
-// ============================================================
-//
-// These get extra points until one is done or skipped, so they usually come
-// first. It's a head start, not a rule: nothing waits for them.
-// A review of time-efficient training suggests building sessions on at least
-// one leg press or squat, one upper-body pull and one push:
-// https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772
-// Asking for a hinge, and for both a row and a pulldown, is a product choice.
-
-export interface BigLift {
-  label: string;
-  pattern: MovementPattern;
-  /** The group it must train directly. Keeps hip thrusts from being the hinge. */
-  group: MuscleGroup;
-}
-
-export const BIG_LIFTS: BigLift[] = [
-  { label: 'press', pattern: 'horizontal_push', group: 'chest' },
-  { label: 'row', pattern: 'horizontal_pull', group: 'back' },
-  { label: 'pulldown or pull-up', pattern: 'vertical_pull', group: 'back' },
-  { label: 'squat', pattern: 'squat', group: 'quads' },
-  { label: 'hinge', pattern: 'hinge', group: 'hamstrings' },
-];
 
 // ============================================================
 // CURVES — what the next set is worth

@@ -27,8 +27,9 @@ The recommender accounts for:
   has had, the more its next one is worth
 - Your split, which spreads those sets over the days you train a muscle
 - Sequencing (compounds early, isolations late)
-- The big lifts: a press, a row, a pulldown or pull-up, a squat and a hinge
-  get a head start until they're done or skipped, so they usually open the day
+- How much one set trains: it scores for every unfinished muscle it hits.
+  That's why a press, row, pull-up, squat or hinge usually opens the day; no
+  rule or bonus puts it there
 - What's free: swap a taken machine for the closest exercise of the same
   movement, worked out from its muscles
   ([`src/lib/swaps.ts`](src/lib/swaps.ts)), and keep your sets

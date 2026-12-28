@@ -30,7 +30,7 @@ import { previewSession, recommend, recommendForMuscle } from '@/lib/recommender
 import { sessionCoverage } from '@/lib/coverage';
 import { planSettings } from '@/lib/sessionPlan';
 import { setsOf } from '@/lib/volume';
-import { GROUP_OF, mainLiftOf, MUSCLE_GROUPS } from '@/lib/goals';
+import { GROUP_OF, MUSCLE_GROUPS } from '@/lib/goals';
 import { suggestedSchemeFor, defaultSetsFor, defaultRepsFor, repsToLog } from '@/lib/schemes';
 import { EXERCISES, getExercise } from '@/data/exercises';
 import { REGION_LABEL, MUSCLE_LABEL } from '@/data/muscles';
@@ -869,11 +869,6 @@ function RecommendationCard({
       </div>
       {swapOpen && (
         <div className="mt-3 border-t border-line pt-2">
-          {goal === 'strength' && mainLiftOf(original.id) && (
-            <p className="text-xs text-muted mb-1">
-              Main lift: you get strongest at the version you practice, so a short wait beats a swap.
-            </p>
-          )}
           {rec.swaps.map((ex) => (
             <button
               key={ex.id}
