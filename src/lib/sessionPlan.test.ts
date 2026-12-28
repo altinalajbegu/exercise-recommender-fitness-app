@@ -132,6 +132,16 @@ describe('targets are per muscle group', () => {
     }
   });
 
+  it('a home gym stays in range too, where every leg exercise also trains glutes', () => {
+    for (const week of [[PUSH, PULL, LEGS, PUSH, PULL, LEGS], [[...PUSH, ...PULL], LEGS, [...PUSH, ...PULL], LEGS]]) {
+      const sets = countGroupSets(trainWeek(week, { available: GYM_SETUPS.home_gym.equipment }).flat());
+      for (const group of targetGroups(LEGS)) {
+        expect(sets.get(group), group).toBeGreaterThanOrEqual(GOALS.growth.group.min);
+        expect(sets.get(group), group).toBeLessThanOrEqual(GOALS.growth.group.max);
+      }
+    }
+  });
+
   it('gives a small muscle its sets in one stop and never leaves one set over', () => {
     const o = options(LEGS);
     const logged = previewSession(o);

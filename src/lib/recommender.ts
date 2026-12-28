@@ -180,7 +180,10 @@ function setsToDo(exercise: Exercise, logged: LoggedExercise[], plan: SessionPla
     .map((g) => {
       const { large, muscles } = MUSCLE_GROUPS[g.group];
       const need = Math.round(g.todayTarget - g.todaySets);
-      if (large || muscles.length > 1) return need === 5 || need === 6 ? 3 : Math.min(4, need);
+      // Six is 3 + 3 for chest or back. Legs also get half-sets from each
+      // other's lifts, so 4 is enough and saves a third leg exercise.
+      const splitsEvenly = need === 5 || (need === 6 && muscles.length > 1);
+      if (large || muscles.length > 1) return splitsEvenly ? 3 : Math.min(4, need);
       return Math.min(exercise.type === 'compound' ? 4 : MAX_SETS_PER_EXERCISE, need);
     });
   const already = logged.filter((l) => l.exerciseId === exercise.id).reduce((sum, l) => sum + setsOf(l), 0);
