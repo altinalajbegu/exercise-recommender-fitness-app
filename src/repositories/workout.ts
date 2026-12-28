@@ -140,6 +140,23 @@ export async function updateSessionTargets(
   await db.sessions.update(sessionId, { targetRegions });
 }
 
+/** Do `toId` instead of `fromId` for the rest of today, e.g. because its
+ *  machine is taken. Swapping to itself brings the original back. */
+export async function swapExercise(sessionId: string, fromId: string, toId: string): Promise<void> {
+  await db.sessions.where('id').equals(sessionId).modify((s) => {
+    const { [fromId]: _, ...others } = s.swaps ?? {};
+    s.swaps = fromId === toId ? others : { ...others, [fromId]: toId };
+  });
+}
+
+/** Stop suggesting an exercise for the rest of today, or undo that. */
+export async function setSkipped(sessionId: string, exerciseId: string, skipped: boolean): Promise<void> {
+  await db.sessions.where('id').equals(sessionId).modify((s) => {
+    const others = (s.skipped ?? []).filter((id) => id !== exerciseId);
+    s.skipped = skipped ? [...others, exerciseId] : others;
+  });
+}
+
 /**
  * Mark a session as ended. We don't delete sessions or logs — they're
  * historical data. "Ending" just records when the user finished.

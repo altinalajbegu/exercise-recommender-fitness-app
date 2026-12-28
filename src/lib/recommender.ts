@@ -8,6 +8,7 @@ import type {
 import { getExercise } from '@/data/exercises';
 import { MUSCLE_LABEL } from '@/data/muscles';
 import {
+  BIG_LIFTS,
   GOALS,
   GROUP_OF,
   growthValue,
@@ -15,6 +16,7 @@ import {
   MAX_GROUP_SETS_PER_SESSION,
   MUSCLE_GROUPS,
   SET_CREDIT,
+  type BigLift,
 } from './goals';
 import { suggestedSchemeFor } from './schemes';
 import {
@@ -22,11 +24,13 @@ import {
   isPrimaryOn,
   MAX_SETS_PER_EXERCISE,
   planSession,
+  usableExercises,
   type GroupStatus,
   type OpenLift,
   type PlanOptions,
   type SessionPlan,
 } from './sessionPlan';
+import { closestSwaps, similarity } from './swaps';
 import { groupLevels, setsOf } from './volume';
 
 /**
@@ -49,6 +53,7 @@ import { groupLevels, setsOf } from './volume';
  * only makes sure a session cut short has done the big muscles.
  *
  * Within 2 and 3, by score:
+ *   - Big lift: a head start for the day's press, row, squat and so on
  *   - Set value: gain from the next sets along the growth curve
  *   - First direct exercise for a muscle today
  *   - Section steer: the angle this group has had least of
@@ -56,8 +61,9 @@ import { groupLevels, setsOf } from './volume';
  *   - New movement pattern
  *   - Off-target cost and week-to-week variety
  *
- * Near-duplicates are then collapsed, so the top N are N distinct ideas
- * with the rest offered as swaps.
+ * Near-duplicates are then collapsed, so the top N are N distinct ideas.
+ * Each comes with its swaps (swaps.ts). One the user already swapped is
+ * replaced in place and keeps its sets.
  */
 
 export interface RecommenderOptions extends PlanOptions {
@@ -86,6 +92,9 @@ const SECTION_STEER_BONUS = 1.5;
 // For the brachialis, no study found settles it.
 const MINOR_SECTIONS: ReadonlySet<Muscle> = new Set<Muscle>(['lower_chest', 'brachialis']);
 const MINOR_SECTION_PENALTY = 1.5;
+// Enough to put any squat, even a leg press, ahead of a split squat, which
+// scores on three muscles at once.
+const BIG_LIFT_BONUS = 6.0;
 // Large muscles only: a row after a pulldown, a hinge after a squat.
 const NEW_PATTERN_BONUS = 1.5;
 // Big enough that a chest day opens with a press, not a cable fly.
@@ -132,6 +141,7 @@ interface ScoredExercise {
   sets: number;
   /** Trains a large muscle that still needs work. */
   trainsLarge: boolean;
+  swappedFrom?: Exercise;
 }
 
 /** Muscles to work on now: the unfinished ones or, once today is complete,
@@ -143,6 +153,21 @@ function activeGroups(plan: SessionPlan): GroupStatus[] {
       g.options.length > 0 &&
       g.weekSets < GOALS[plan.goal].group.max &&
       g.todaySets < MAX_GROUP_SETS_PER_SESSION
+  );
+}
+
+/** The big lift this exercise would be today, unless one like it was already
+ *  done or skipped, or today is complete and only extras are left. */
+function openBigLift(exercise: Exercise, options: RecommenderOptions, plan: SessionPlan): BigLift | undefined {
+  if (plan.isComplete) return undefined;
+  const matches = (ex: Exercise | undefined, lift: BigLift) =>
+    ex?.type === 'compound' && ex.pattern === lift.pattern && groupLevels(ex).get(lift.group) === 'primary';
+  const settled = [...options.logged.map((l) => l.exerciseId), ...(options.skipped ?? [])].map(getExercise);
+  return BIG_LIFTS.find(
+    (lift) =>
+      options.targetRegions.includes(MUSCLE_GROUPS[lift.group].region) &&
+      matches(exercise, lift) &&
+      !settled.some((ex) => matches(ex, lift))
   );
 }
 
@@ -218,9 +243,11 @@ function scoreExercise(
   }
 
   // 3. SEQUENCING — heavy and complex while fresh.
+  const bigLift = openBigLift(exercise, options, plan);
+  if (bigLift) score += BIG_LIFT_BONUS;
   if (compound && (position === 0 || (position === 1 && trainsLarge))) {
     score += EARLY_COMPOUND_BONUS;
-    reasons.push("Compound lift — best done early while you're fresh");
+    reasons.push(`${bigLift ? `Your ${bigLift.label} for today` : 'Compound lift'} — best done early while you're fresh`);
   } else if (compound && exercise.difficulty === 'advanced') {
     score -= LATE_ADVANCED_COMPOUND_PENALTY;
   }
@@ -281,98 +308,44 @@ function humanPattern(p: MovementPattern): string {
 }
 
 // ============================================================
-// VARIANT DEDUPLICATION
+// SWAPS AND NEAR-DUPLICATES
 // ============================================================
-//
-// Two exercises are "variants" if they're functionally similar:
-// same movement pattern AND high overlap in their primary+secondary
-// muscle sets. We use Jaccard similarity (|intersection| / |union|)
-// at a 0.7 threshold — chosen so that "barbell row" and "T-bar row"
-// dedupe (very similar) but "barbell row" and "lat pulldown" don't
-// (different pattern entirely — vertical vs horizontal pull).
-//
-// We also use the explicit `alternativeIds` data: any pair where
-// one is in the other's alternatives list is automatically a variant.
-const VARIANT_OVERLAP_THRESHOLD = 0.7;
 
-function activationKey(ex: Exercise): Set<string> {
-  // Use only primary + secondary muscles for similarity. Tertiary
-  // overlap shouldn't make two exercises "the same" — every press
-  // shares tertiary front-delt activation but is otherwise distinct.
-  return new Set(
-    ex.activations
-      .filter((a) => a.level !== 'tertiary')
-      .map((a) => a.muscle)
+/** What to do instead of this exercise, from what's usable today. */
+function swapsFor(exercise: Exercise, o: PlanOptions, usable: Exercise[]): Exercise[] {
+  const isNew = isNewMovement(exercise, o.logged);
+  return closestSwaps(
+    exercise,
+    usable.filter(
+      (ex) => !o.logged.some((l) => l.exerciseId === ex.id) && (!isNew || isNewMovement(ex, o.logged))
+    )
   );
 }
 
-function jaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 && b.size === 0) return 0;
-  let intersection = 0;
-  for (const item of a) if (b.has(item)) intersection++;
-  const union = a.size + b.size - intersection;
-  return union === 0 ? 0 : intersection / union;
+/** What the user swapped this exercise for, if they can still do that. */
+function swapTarget(exercise: Exercise, o: PlanOptions, usable: Exercise[]): Exercise | undefined {
+  return usable.find((ex) => ex.id === o.swaps?.[exercise.id]);
 }
 
-// Two exercises that don't share a single PRIMARY mover are different
-// concepts, full stop — even if their secondary muscle sets overlap
-// heavily and even if the data lists them as alternatives. This is what
-// keeps a hammer curl (brachialis-primary) from collapsing into the
-// barbell-curl group (biceps-primary): they share brachialis/biceps as
-// SECONDARIES, but train a different primary muscle. Without this gate,
-// the secondary-set overlap alone (Jaccard ≥ 0.7) merges them.
-function sharesPrimaryMover(a: Exercise, b: Exercise): boolean {
-  const aPrimary = new Set(
-    a.activations.filter((x) => x.level === 'primary').map((x) => x.muscle)
-  );
-  return b.activations.some(
-    (x) => x.level === 'primary' && aPrimary.has(x.muscle)
+/** Same pattern, a shared prime mover and mostly the same muscles: one card,
+ *  not two. Barbell row and T-bar row are, a hammer curl and a barbell curl
+ *  aren't (they share muscles, but not the main one). */
+const NEAR_DUPLICATE_SIMILARITY = 0.65;
+function isNearDuplicate(a: Exercise, b: Exercise): boolean {
+  return (
+    a.id === b.id ||
+    (a.pattern === b.pattern &&
+      a.activations.some((x) => x.level === 'primary' && isPrimaryOn(b, x.muscle)) &&
+      similarity(a, b) >= NEAR_DUPLICATE_SIMILARITY)
   );
 }
 
-function areVariants(a: Exercise, b: Exercise): boolean {
-  if (a.id === b.id) return true;
-  // Gate: variants must train at least one common PRIMARY muscle. This
-  // applies even to explicitly-listed alternatives — an alternative can
-  // be a "reasonable swap" (hammer curl for a dumbbell curl) without
-  // being the same training concept worth collapsing.
-  if (!sharesPrimaryMover(a, b)) return false;
-  // Explicit alternatives (that share a primary mover) = variant.
-  if (a.alternativeIds.includes(b.id)) return true;
-  if (b.alternativeIds.includes(a.id)) return true;
-  // Otherwise: same pattern + high muscle-activation overlap.
-  if (a.pattern !== b.pattern) return false;
-  return jaccard(activationKey(a), activationKey(b)) >= VARIANT_OVERLAP_THRESHOLD;
-}
-
-/**
- * Greedy diversification: walk scored exercises in order; keep an
- * exercise only if it isn't a variant of one already kept. The
- * variants we skip are stashed as alternatives on the kept entry.
- */
-function dedupeVariants(
-  scored: ScoredExercise[],
-  limit: number
-): Array<ScoredExercise & { variantIds: string[] }> {
-  const kept: Array<ScoredExercise & { variantIds: string[] }> = [];
-
-  for (const candidate of scored) {
+function withoutNearDuplicates(ranked: ScoredExercise[], limit: number): ScoredExercise[] {
+  const kept: ScoredExercise[] = [];
+  for (const candidate of ranked) {
     if (kept.length >= limit) break;
-
-    const matchedExisting = kept.find((k) =>
-      areVariants(k.exercise, candidate.exercise)
-    );
-
-    if (matchedExisting) {
-      // Stash this as a variant of the already-kept entry, but only
-      // if it's actually viable for the user (gets to here means
-      // it passed all filters).
-      matchedExisting.variantIds.push(candidate.exercise.id);
-    } else {
-      kept.push({ ...candidate, variantIds: [] });
-    }
+    if (!kept.some((k) => isNearDuplicate(k.exercise, candidate.exercise))) kept.push(candidate);
   }
-
   return kept;
 }
 
@@ -380,25 +353,52 @@ function dedupeVariants(
 // MAIN ENTRY POINT
 // ============================================================
 
-/** Dedupe a ranked list and turn it into what the UI shows. */
+/** Apply the user's swaps, dedupe, and turn a ranked list into cards. */
 function toRecommendations(
   ranked: ScoredExercise[],
   limit: number,
-  fullMatchScore: number
+  fullMatchScore: number,
+  options: RecommenderOptions,
+  rescore: (exercise: Exercise) => ScoredExercise
 ): ExerciseRecommendation[] {
-  const reference = Math.max(fullMatchScore, ranked[0]?.score ?? 0, 1);
+  const usable = usableExercises(options);
+  const replaced = ranked.map((s) => {
+    const to = swapTarget(s.exercise, options, usable);
+    return to ? { ...rescore(to), sets: s.sets, swappedFrom: s.exercise } : s;
+  });
+  // The one swapped in keeps the original's place, not its own as well.
+  const cards = replaced.filter(
+    (s) => s.swappedFrom || !replaced.some((r) => r.swappedFrom && r.exercise.id === s.exercise.id)
+  );
+  const reference = Math.max(fullMatchScore, cards[0]?.score ?? 0, 1);
   let matchScore = 100;
-  return dedupeVariants(ranked, limit).map(({ exercise, score, sets, reasons, fillsMuscles, variantIds }) => {
+  return withoutNearDuplicates(cards, limit).map(({ trainsLarge: _, ...card }) => {
     // Never higher than the one above it: large muscles come first even
     // when a small one scores more.
-    matchScore = Math.max(1, Math.min(matchScore, Math.round((score / reference) * 100)));
-    return { exercise, score, matchScore, matchTier: tierFor(matchScore), sets, reasons, fillsMuscles, variantIds };
+    matchScore = Math.max(1, Math.min(matchScore, Math.round((card.score / reference) * 100)));
+    return { ...card, matchScore, matchTier: tierFor(matchScore), swaps: cardSwaps(card, options, usable) };
   });
 }
 
+/** The original first, if this card is a swap. */
+function cardSwaps(
+  { exercise, swappedFrom }: { exercise: Exercise; swappedFrom?: Exercise },
+  options: RecommenderOptions,
+  usable: Exercise[]
+): Exercise[] {
+  if (!swappedFrom) return swapsFor(exercise, options, usable);
+  return [swappedFrom, ...swapsFor(swappedFrom, options, usable).filter((ex) => ex.id !== exercise.id)];
+}
+
 /** Main lifts aren't scored: on a strength goal they're simply first. */
-function recommendLift({ lift, exercises, sets, todaySets, weekSets }: OpenLift): ExerciseRecommendation {
-  const [exercise, ...others] = exercises;
+function recommendLift(
+  { lift, exercises: [planned], sets, todaySets, weekSets }: OpenLift,
+  options: RecommenderOptions
+): ExerciseRecommendation {
+  const usable = usableExercises(options);
+  const swapped = swapTarget(planned, options, usable);
+  const exercise = swapped ?? planned;
+  const swappedFrom = swapped && planned;
   const { min, max } = GOALS.strength.mainLift!;
   return {
     exercise,
@@ -413,7 +413,8 @@ function recommendLift({ lift, exercises, sets, todaySets, weekSets }: OpenLift)
       ...(exercise.notes ? [exercise.notes] : []),
     ].slice(0, 3),
     fillsMuscles: exercise.activations.filter((a) => a.level === 'primary').map((a) => a.muscle),
-    variantIds: others.map((ex) => ex.id),
+    swaps: cardSwaps({ exercise, swappedFrom }, options, usable),
+    swappedFrom,
   };
 }
 
@@ -428,14 +429,13 @@ const asLog = (rec: ExerciseRecommendation, i: number): LoggedExercise => ({
 /** What to do next, best first. Once today is complete: optional extras. */
 export function recommend(options: RecommenderOptions): ExerciseRecommendation[] {
   const limit = options.limit ?? 5;
-  const lifts = planSession(options).openLifts.map(recommendLift).slice(0, limit);
+  const lifts = planSession(options).openLifts.map((l) => recommendLift(l, options)).slice(0, limit);
   // Everything after the main lifts is ranked as if those were done.
   const afterLifts = { ...options, logged: [...options.logged, ...lifts.map(asLog)] };
   const plan = planSession(afterLifts);
   const active = activeGroups(plan);
-  const scored = [...new Set(active.flatMap((g) => g.options))].map((ex) =>
-    scoreExercise(ex, afterLifts, plan, active)
-  );
+  const score = (ex: Exercise) => scoreExercise(ex, afterLifts, plan, active);
+  const scored = [...new Set(active.flatMap((g) => g.options))].map(score);
   // While work is open, large before small is a rule, not a weight, and
   // nothing is cut for a low score, so a session can't dead-end. Extras are
   // optional, so they only come up if they're new and worth doing.
@@ -445,7 +445,8 @@ export function recommend(options: RecommenderOptions): ExerciseRecommendation[]
         .sort((a, b) => b.score - a.score)
     : scored.sort((a, b) => Number(b.trainsLarge) - Number(a.trainsLarge) || b.score - a.score);
   const isOptional = plan.isComplete || lifts.length > 0;
-  return [...lifts, ...toRecommendations(ranked, limit - lifts.length, isOptional ? FULL_MATCH_SCORE : 0)];
+  const fullMatch = isOptional ? FULL_MATCH_SCORE : 0;
+  return [...lifts, ...toRecommendations(ranked, limit - lifts.length, fullMatch, afterLifts, score)];
 }
 
 /** Exercises for the muscle group the user tapped: ones that train it
@@ -457,6 +458,7 @@ export function recommendForMuscle(muscle: Muscle, options: RecommenderOptions):
   const plan = planSession(focused);
   const tapped = plan.groups.find((g) => g.group === focused.focus)!;
   const active = [tapped, ...activeGroups(plan).filter((g) => g !== tapped)];
+  const score = (ex: Exercise) => scoreExercise(ex, focused, plan, active);
   const levelOn = (ex: Exercise) => groupLevels(ex).get(tapped.group);
 
   const openLifts = plan.openLifts.filter((l) => levelOn(l.exercises[0]) === 'primary');
@@ -465,12 +467,13 @@ export function recommendForMuscle(muscle: Muscle, options: RecommenderOptions):
   const ranked = [tapped.options, assisting].flatMap((exercises) =>
     exercises
       .filter((ex) => !isOpenLift(ex))
-      .map((ex) => scoreExercise(ex, focused, plan, active))
+      .map(score)
       .sort((a, b) => b.score - a.score)
   );
-  const lifts = openLifts.map(recommendLift).slice(0, limit);
+  const lifts = openLifts.map((l) => recommendLift(l, options)).slice(0, limit);
   const isOptional = tapped.isDone || lifts.length > 0;
-  return [...lifts, ...toRecommendations(ranked, limit - lifts.length, isOptional ? FULL_MATCH_SCORE : 0)];
+  const fullMatch = isOptional ? FULL_MATCH_SCORE : 0;
+  return [...lifts, ...toRecommendations(ranked, limit - lifts.length, fullMatch, focused, score)];
 }
 
 /** The session the app would build from here: its top pick, again and

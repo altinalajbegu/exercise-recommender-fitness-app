@@ -1,12 +1,12 @@
-import { EXERCISES, EXERCISE_BY_ID } from './exercises';
+import { EXERCISES } from './exercises';
 import { MUSCLE_REGION } from './muscles';
 import type { Exercise } from '@/types';
 
 /**
  * Database integrity validator.
  *
- * Why: hand-curated content drifts. Typos in IDs, dangling
- * alternativeIds, exercises that activate no muscles — these are
+ * Why: hand-curated content drifts. Duplicate IDs,
+ * exercises that activate no muscles — these are
  * silent bugs that ruin the recommender. We validate at module
  * load (in dev) and via tests.
  *
@@ -22,23 +22,6 @@ export function validateExerciseIdsUnique(): string[] {
       errors.push(`Duplicate exercise id: ${ex.id}`);
     }
     seen.add(ex.id);
-  }
-  return errors;
-}
-
-export function validateAlternativeIds(): string[] {
-  const errors: string[] = [];
-  for (const ex of EXERCISES) {
-    for (const altId of ex.alternativeIds) {
-      if (!EXERCISE_BY_ID[altId]) {
-        errors.push(
-          `Exercise "${ex.id}" lists alternative "${altId}" which doesn't exist`
-        );
-      }
-      if (altId === ex.id) {
-        errors.push(`Exercise "${ex.id}" lists itself as an alternative`);
-      }
-    }
   }
   return errors;
 }
@@ -79,7 +62,6 @@ export function validateActivations(): string[] {
 export function validateAll(): string[] {
   return [
     ...validateExerciseIdsUnique(),
-    ...validateAlternativeIds(),
     ...validateActivations(),
   ];
 }

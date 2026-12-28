@@ -28,9 +28,8 @@ import type { Exercise } from '@/types';
  *    "pull." Patterns matter for the recommender's "you've done two
  *    horizontal pulls, try a vertical pull" logic.
  *
- * 5. Alternatives prioritize: same primary muscle, different
- *    equipment OR different angle. We don't list every possible
- *    alternative — just 2–4 sensible swaps.
+ * 5. Swaps aren't listed here: lib/swaps.ts works them out from the
+ *    tags below, so a wrong tag means wrong swaps too.
  *
  * Disclaimer: muscle activation is an active research area and
  * reasonable experts disagree on edge cases (e.g., does Romanian
@@ -58,7 +57,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['barbell', 'bench_flat'],
-    alternativeIds: ['dumbbell_bench_press', 'machine_chest_press', 'pushup'],
     notes: 'Mid chest emphasis. Tuck elbows ~45° to spare shoulders.',
   },
   {
@@ -75,7 +73,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['barbell', 'bench_incline'],
-    alternativeIds: ['incline_dumbbell_press', 'low_to_high_cable_fly'],
     notes: '30° bench is the sweet spot — steeper turns it into a shoulder press.',
   },
   {
@@ -92,7 +89,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
-    alternativeIds: ['incline_barbell_press', 'low_to_high_cable_fly'],
     notes: 'Better stretch than barbell — let the dumbbells drift slightly outward at the bottom.',
   },
   {
@@ -109,7 +105,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_flat'],
-    alternativeIds: ['barbell_bench_press', 'machine_chest_press'],
   },
   {
     id: 'decline_press',
@@ -125,7 +120,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['barbell', 'bench_decline'],
-    alternativeIds: ['dip', 'cable_crossover_high_to_low'],
     notes: 'Lower chest emphasis. Often skippable if you already do dips.',
   },
   {
@@ -141,7 +135,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['dip_bars'],
-    alternativeIds: ['decline_press', 'cable_crossover_high_to_low'],
     notes: 'Lean forward to bias chest, stay upright to bias triceps.',
   },
   {
@@ -158,7 +151,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['dumbbell_bench_press', 'barbell_bench_press'],
     notes: 'Good final-set exercise — push close to failure without spotter risk.',
   },
   {
@@ -172,7 +164,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['pec_deck'],
     notes: 'Constant tension across the range — better than dumbbell flyes for stretch + contract.',
   },
   {
@@ -186,7 +177,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['incline_dumbbell_press', 'cable_fly_mid'],
     notes: 'One of the few good direct upper-chest moves. Underrated.',
   },
   {
@@ -200,7 +190,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'mid_chest', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['dip', 'decline_press'],
   },
   {
     id: 'pushup',
@@ -216,7 +205,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rectus_abdominis', level: 'tertiary' },
     ],
     equipment: ['bodyweight'],
-    alternativeIds: ['dumbbell_bench_press', 'machine_chest_press'],
   },
   {
     id: 'pec_deck',
@@ -229,7 +217,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['cable_fly_mid'],
   },
 
   // ============================================================
@@ -252,7 +239,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['barbell'],
-    alternativeIds: ['romanian_deadlift'],
     notes: 'Hits more muscles than any other lift. Demands form discipline — skip if fatigued.',
   },
   {
@@ -271,7 +257,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rear_delts', level: 'secondary' },
     ],
     equipment: ['pullup_bar'],
-    alternativeIds: ['lat_pulldown', 'chinup'],
   },
   {
     id: 'chinup',
@@ -289,7 +274,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rear_delts', level: 'secondary' },
     ],
     equipment: ['pullup_bar'],
-    alternativeIds: ['pullup', 'lat_pulldown'],
     notes: 'Underrated for biceps — supinated grip + heavy load = grown men.',
   },
   {
@@ -308,7 +292,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rear_delts', level: 'secondary' },
     ],
     equipment: ['lat_pulldown'],
-    alternativeIds: ['pullup', 'chinup'],
   },
   {
     id: 'barbell_row',
@@ -326,7 +309,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'erectors', level: 'secondary' },
     ],
     equipment: ['barbell'],
-    alternativeIds: ['chest_supported_row', 'seated_cable_row', 't_bar_row'],
     notes: 'Mid-back builder. Don\'t round the lower back — if you can\'t hold position, swap to chest-supported.',
   },
   {
@@ -344,7 +326,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
-    alternativeIds: ['barbell_row', 'seated_cable_row'],
     notes: 'Removes lower-back fatigue from the equation. Great for upper/mid back focus.',
   },
   {
@@ -362,7 +343,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['seated_row', 'cable'],
-    alternativeIds: ['chest_supported_row', 'barbell_row'],
   },
   {
     id: 't_bar_row',
@@ -379,7 +359,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['t_bar'],
-    alternativeIds: ['barbell_row', 'chest_supported_row', 'seated_cable_row'],
     notes: 'Niche equipment — most gyms have one but if not, chest-supported row is a clean swap.',
   },
   {
@@ -397,7 +376,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_flat'],
-    alternativeIds: ['chest_supported_row', 'seated_cable_row'],
     notes: 'Pull toward hip for lat bias, toward armpit for upper back bias.',
   },
   {
@@ -413,7 +391,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rhomboids', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['rear_delt_fly', 'reverse_pec_deck'],
     notes: 'The single best exercise for shoulder health and upper-back balance. Do these.',
   },
   {
@@ -428,7 +405,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_long_head', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['lat_pulldown'],
     notes: 'Isolates lats without biceps involvement. Great as a finisher or pre-exhaust.',
   },
   {
@@ -442,7 +418,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['barbell_shrug'],
   },
   {
     id: 'barbell_shrug',
@@ -455,7 +430,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['barbell'],
-    alternativeIds: ['shrug'],
   },
   {
     id: 'reverse_pec_deck',
@@ -469,7 +443,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rhomboids', level: 'secondary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['face_pull', 'rear_delt_fly'],
   },
   {
     id: 'romanian_deadlift',
@@ -485,7 +458,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lats', level: 'tertiary' },
     ],
     equipment: ['barbell'],
-    alternativeIds: ['deadlift', 'dumbbell_rdl'],
     notes: 'Hamstring stretch under load. Bar should travel down the legs, not away from them.',
   },
 
@@ -507,7 +479,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lower_traps', level: 'tertiary' },
     ],
     equipment: ['barbell'],
-    alternativeIds: ['seated_dumbbell_press', 'machine_shoulder_press'],
   },
   {
     id: 'seated_dumbbell_press',
@@ -524,7 +495,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lower_traps', level: 'tertiary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
-    alternativeIds: ['overhead_press', 'machine_shoulder_press'],
   },
   {
     id: 'machine_shoulder_press',
@@ -541,7 +511,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lower_traps', level: 'tertiary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['seated_dumbbell_press', 'overhead_press'],
   },
   {
     id: 'dumbbell_lateral_raise',
@@ -555,7 +524,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'upper_traps', level: 'tertiary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['cable_lateral_raise', 'machine_lateral_raise'],
     notes: 'Lead with elbows, not hands. Slight forward lean recruits more side delt vs front.',
   },
   {
@@ -570,7 +538,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'upper_traps', level: 'tertiary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['dumbbell_lateral_raise'],
     notes: 'Constant tension across the bottom range that dumbbells lose.',
   },
   {
@@ -585,7 +552,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'upper_traps', level: 'tertiary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['dumbbell_lateral_raise', 'cable_lateral_raise'],
   },
   {
     id: 'rear_delt_fly',
@@ -599,7 +565,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rhomboids', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['reverse_pec_deck', 'face_pull'],
   },
   {
     id: 'front_raise',
@@ -612,7 +577,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'upper_chest', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['seated_dumbbell_press'],
     notes: 'Often unnecessary — front delts get plenty from any pressing. Add only if lagging.',
   },
 
@@ -632,7 +596,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['barbell'],
-    alternativeIds: ['ez_bar_curl', 'dumbbell_curl'],
   },
   {
     id: 'ez_bar_curl',
@@ -647,7 +610,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['ez_bar'],
-    alternativeIds: ['barbell_curl', 'dumbbell_curl'],
     notes: 'Wrist-friendlier than straight bar. Same stimulus.',
   },
   {
@@ -663,7 +625,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['barbell_curl', 'incline_dumbbell_curl'],
   },
   {
     id: 'incline_dumbbell_curl',
@@ -677,7 +638,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
-    alternativeIds: ['dumbbell_curl', 'cable_curl'],
     notes: 'Long head bias — biceps stretched at the bottom because shoulder is extended. Underused.',
   },
   {
@@ -692,7 +652,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['preacher_bench', 'ez_bar'],
-    alternativeIds: ['cable_curl'],
     notes: 'Short head bias — shoulder is flexed forward, putting long head in slack.',
   },
   {
@@ -707,7 +666,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['dumbbell_curl'],
     notes: 'Brachialis sits under the biceps — growing it pushes the biceps up. Worth doing.',
   },
   {
@@ -722,7 +680,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['barbell_curl', 'dumbbell_curl'],
   },
 
   // Forearms — added 2026-12-16: the forearms region had no exercise
@@ -737,7 +694,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'primary' },   // wrist flexors (ExRx target)
     ],
     equipment: ['dumbbell'],
-    alternativeIds: [],
     notes: 'Forearms on your thighs or a bench, palms up. Let the dumbbell roll to your fingertips, then curl it back. The wrist flexors are most of the forearm.',
   },
   {
@@ -752,7 +708,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'biceps_long_head', level: 'tertiary' }, // ExRx synergist, mechanically disadvantaged when pronated
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['hammer_curl'],
     notes: 'Palms-down curl (dumbbells or an EZ-bar). Builds the brachioradialis, the thick top of the forearm, plus brachialis. Go lighter than your normal curl.',
   },
   // ============================================================
@@ -772,7 +727,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['barbell', 'bench_flat'],
-    alternativeIds: ['dip', 'tricep_pushdown'],
     notes: 'Best heavy-load triceps movement. Hands ~shoulder-width — closer is wrist torture, not more triceps.',
   },
   {
@@ -786,7 +740,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['rope_pushdown'],
   },
   {
     id: 'rope_pushdown',
@@ -799,7 +752,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['tricep_pushdown'],
   },
   {
     id: 'overhead_tricep_extension',
@@ -813,7 +765,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['cable_overhead_tricep_extension', 'skull_crusher'],
     notes: 'The long head only stretches when the arm is overhead. If you only do pushdowns, you\'re skipping the biggest tricep head.',
   },
   {
@@ -828,7 +779,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['overhead_tricep_extension', 'skull_crusher'],
   },
   {
     id: 'skull_crusher',
@@ -842,7 +792,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['ez_bar', 'bench_flat'],
-    alternativeIds: ['overhead_tricep_extension', 'cable_overhead_tricep_extension'],
   },
 
   {
@@ -856,7 +805,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['tricep_pushdown'],
     notes: 'Hinge over, upper arm pinned parallel to the floor, only the forearm moves. The pushdown alternative when there is no cable stack.',
   },
   // ============================================================
@@ -877,7 +825,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rectus_abdominis', level: 'tertiary' },
     ],
     equipment: ['barbell', 'squat_rack'],
-    alternativeIds: ['front_squat', 'hack_squat_machine', 'leg_press'],
   },
   {
     id: 'front_squat',
@@ -893,7 +840,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rectus_abdominis', level: 'secondary' },
     ],
     equipment: ['barbell', 'squat_rack'],
-    alternativeIds: ['barbell_squat', 'hack_squat_machine'],
     notes: 'More quad-dominant than back squat. Punishing on wrists/upper back if mobility is poor.',
   },
   {
@@ -909,7 +855,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'hamstrings', level: 'tertiary' },
     ],
     equipment: ['leg_press'],
-    alternativeIds: ['hack_squat_machine', 'barbell_squat'],
     notes: 'Foot position matters: high = more glute/ham, low = more quad, narrow = more outer quad.',
   },
   {
@@ -924,7 +869,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'adductors', level: 'secondary' },
     ],
     equipment: ['hack_squat'],
-    alternativeIds: ['barbell_squat', 'leg_press'],
   },
   // Listed after the leg press and hack squat on purpose: equal scores go to
   // the first one listed, and those can be loaded heavier.
@@ -942,7 +886,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'adductors', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['front_squat', 'barbell_squat'],
     notes: 'Hold one dumbbell vertically against your chest. The front load keeps you upright: the easiest way to learn a deep squat, and still a real quad builder.',
   },
   {
@@ -958,7 +901,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'hamstrings', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_flat'],
-    alternativeIds: ['walking_lunge'],
     notes: 'Long-stance bias glutes; short stance biases quads. The most under-loaded effective leg movement.',
   },
   {
@@ -974,7 +916,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'adductors', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['bulgarian_split_squat'],
   },
   {
     id: 'leg_extension',
@@ -986,7 +927,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'quads', level: 'primary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['leg_press'],
     notes: 'Direct quad isolation — especially the rectus femoris, which compounds underwork.',
   },
   {
@@ -999,7 +939,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'hamstrings', level: 'primary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['seated_leg_curl'],
   },
   {
     id: 'seated_leg_curl',
@@ -1011,7 +950,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'hamstrings', level: 'primary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['leg_curl_lying'],
     notes: 'Better than lying for hypertrophy — hamstring stretched at hip and knee simultaneously.',
   },
   {
@@ -1025,7 +963,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'hamstrings', level: 'secondary' },
     ],
     equipment: ['barbell', 'bench_flat'],
-    alternativeIds: ['dumbbell_rdl'],
     notes: 'The most direct loaded glute exercise. Pause at top — stop just short of hyperextension.',
   },
   {
@@ -1040,7 +977,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'erectors', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['romanian_deadlift', 'hip_thrust'],
   },
   {
     id: 'standing_calf_raise',
@@ -1052,7 +988,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'calves', level: 'primary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['seated_calf_raise'],
     notes: 'Hits gastrocnemius (the diamond shape). Pause at the bottom for the stretch.',
   },
   {
@@ -1065,7 +1000,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'calves', level: 'primary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['standing_calf_raise'],
     notes: 'Bent knee deactivates the gastroc — this is your soleus exercise. Both heads matter.',
   },
   {
@@ -1078,7 +1012,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'calves', level: 'primary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['standing_calf_raise'],
     notes: 'Ball of one foot on a step, dumbbell in the same-side hand, other hand on a wall. Sink into a full stretch at the bottom of every rep.',
   },
 
@@ -1097,7 +1030,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'tertiary' },
     ],
     equipment: ['pullup_bar'],
-    alternativeIds: ['cable_crunch'],
   },
   {
     id: 'cable_crunch',
@@ -1109,7 +1041,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rectus_abdominis', level: 'primary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['hanging_leg_raise'],
     notes: 'Loaded ab work. Round the spine — this isn\'t a hip hinge.',
   },
   {
@@ -1124,7 +1055,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'obliques', level: 'secondary' },
     ],
     equipment: ['bodyweight'],
-    alternativeIds: ['pallof_press'],
   },
   {
     id: 'pallof_press',
@@ -1137,7 +1067,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'transverse_abdominis', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['plank'],
   },
   {
     id: 'russian_twist',
@@ -1150,7 +1079,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rectus_abdominis', level: 'secondary' },
     ],
     equipment: ['bodyweight'],
-    alternativeIds: ['pallof_press'],
   },
 
   // ============================================================
@@ -1171,7 +1099,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rhomboids', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
-    alternativeIds: ['rear_delt_fly', 'face_pull'],
     notes: 'Lying chest-down on incline bench, retract shoulder blades — no arm bend',
   },
   {
@@ -1189,7 +1116,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['barbell', 'landmine'],
-    alternativeIds: ['single_arm_dumbbell_row', 't_bar_row'],
   },
   {
     id: 'rack_pull',
@@ -1207,7 +1133,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['barbell', 'squat_rack'],
-    alternativeIds: ['deadlift', 'romanian_deadlift'],
     notes: 'Set pins below knee — top half of deadlift, less hamstring loading',
   },
   {
@@ -1225,7 +1150,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['barbell', 'squat_rack'],
-    alternativeIds: ['barbell_row', 'seated_cable_row'],
   },
 
   // ARMS — spider curl, concentration curl, JM press, cross-body hammer
@@ -1241,7 +1165,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
-    alternativeIds: ['preacher_curl', 'incline_dumbbell_curl'],
     notes: 'Chest on incline bench, arms hang straight — peak contraction work',
   },
   {
@@ -1256,7 +1179,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['dumbbell_curl', 'preacher_curl'],
   },
   {
     id: 'jm_press',
@@ -1271,7 +1193,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'mid_chest', level: 'secondary' },
     ],
     equipment: ['barbell', 'bench_flat'],
-    alternativeIds: ['close_grip_bench_press', 'skull_crusher'],
     notes: 'Hybrid skull crusher / close-grip bench — heavy tricep loading',
   },
   {
@@ -1286,7 +1207,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['hammer_curl', 'incline_dumbbell_curl'],
     notes: 'Specifically targets brachialis — drives arm thickness',
   },
 
@@ -1303,7 +1223,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'side_delts', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
-    alternativeIds: ['rear_delt_fly', 'face_pull'],
     notes: 'Prone or standing with light weight — lower trap is hard to isolate elsewhere',
   },
   {
@@ -1319,7 +1238,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['barbell', 'ez_bar'],
-    alternativeIds: ['dumbbell_lateral_raise', 'cable_lateral_raise'],
     notes: 'Wide grip safer for shoulders — narrow grip can impinge',
   },
   {
@@ -1334,7 +1252,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'mid_traps', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['rear_delt_fly', 'reverse_pec_deck', 'face_pull'],
   },
 
   // LEGS — good morning, glute kickback, nordic curl, walking DB lunge
@@ -1350,7 +1267,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'erectors', level: 'secondary' },
     ],
     equipment: ['barbell', 'squat_rack'],
-    alternativeIds: ['romanian_deadlift', 'dumbbell_rdl'],
     notes: 'Bar across upper traps — hinge with slight knee bend',
   },
   {
@@ -1364,7 +1280,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'hamstrings', level: 'secondary' },
     ],
     equipment: ['cable'],
-    alternativeIds: ['hip_thrust', 'walking_lunge'],
   },
   {
     id: 'nordic_curl',
@@ -1377,7 +1292,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'glutes', level: 'tertiary' },   // isometric hip-extension hold — no hypertrophy outcome
     ],
     equipment: ['bodyweight', 'glute_ham_developer'],
-    alternativeIds: ['leg_curl_lying', 'romanian_deadlift'],
     notes: 'Eccentric-focused; brutal but research-backed for hamstring development',
   },
 
@@ -1395,7 +1309,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_long_head', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_flat'],
-    alternativeIds: ['straight_arm_pulldown'],
     notes: 'Crosses chest and back work — useful filler when both regions are partial',
   },
   // NOTE: 'high_to_low_cable_fly' was removed in the 2026-06 audit —
@@ -1415,7 +1328,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lats', level: 'secondary' },
     ],
     equipment: ['bodyweight'],
-    alternativeIds: ['plank', 'hanging_leg_raise'],
   },
 
   // EXTRA: a few common machine variations
@@ -1433,7 +1345,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['barbell_bench_press', 'dumbbell_bench_press', 'machine_chest_press'],
   },
   // NOTE: 'cable_pullover' was removed in the 2026-06 audit — it
   // duplicated 'straight_arm_pulldown'. See docs/exercise-audit.md.
@@ -1457,7 +1368,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'glutes', level: 'secondary' }, // glute medius cross-recruits
     ],
     equipment: ['cable'],
-    alternativeIds: ['hip_abduction_machine', 'banded_lateral_walk'],
     notes: 'Ankle strap, stand sideways to cable, abduct leg out',
   },
   {
@@ -1471,7 +1381,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'glutes', level: 'secondary' },
     ],
     equipment: ['machine'],
-    alternativeIds: ['cable_hip_abduction', 'banded_lateral_walk'],
   },
   {
     id: 'banded_lateral_walk',
@@ -1484,7 +1393,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'glutes', level: 'secondary' },
     ],
     equipment: ['resistance_band'],
-    alternativeIds: ['cable_hip_abduction', 'hip_abduction_machine'],
     notes: 'Band around knees or ankles, half-squat, step laterally — fries glute medius',
   },
 
@@ -1502,7 +1410,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'hamstrings', level: 'secondary' },
     ],
     equipment: ['hyperextension_bench'],
-    alternativeIds: ['romanian_deadlift', 'good_morning'],
     notes: 'Lock pelvis on pad, extend through spine — emphasizes erectors',
   },
   {
@@ -1517,7 +1424,6 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'erectors', level: 'secondary' },
     ],
     equipment: ['hyperextension_bench'],
-    alternativeIds: ['hip_thrust', 'romanian_deadlift', 'back_extension'],
     notes: 'Round upper back, tuck chin, drive through heels — biases glutes/hams over erectors. Stop just short of full extension.',
   },
 ];

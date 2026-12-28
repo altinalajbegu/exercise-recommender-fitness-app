@@ -27,6 +27,11 @@ The recommender accounts for:
   has had, the more its next one is worth
 - Your split, which spreads those sets over the days you train a muscle
 - Sequencing (compounds early, isolations late)
+- The big lifts: a press, a row, a pulldown or pull-up, a squat and a hinge
+  get a head start until they're done or skipped, so they usually open the day
+- What's free: swap a taken machine for the closest exercise of the same
+  movement, worked out from its muscles
+  ([`src/lib/swaps.ts`](src/lib/swaps.ts)), and keep your sets
 - Variety within the week (never for main lifts on a strength goal)
 - Wasted work (e.g., no bent-over row on a push day, because its
   primary movers are out of target)
