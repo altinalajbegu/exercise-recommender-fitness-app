@@ -32,12 +32,12 @@ import type { BodyMapMuscleData } from './BodyMap';
  */
 
 // === Color palette (matches BodyMap) ===
-const COLOR_NONE = '#1e293b';        // slate-800 — base muscle color
-const COLOR_NONE_LIGHT = '#cbd5e1';  // for light mode
-const COLOR_TERTIARY = '#3b82f6';
-const COLOR_SECONDARY = '#8b5cf6';
-const COLOR_PRIMARY = '#ec4899';
-const COLOR_COVERED = '#10b981';
+const COLOR_NONE = '#1c2024';        // dark — base muscle color
+const COLOR_NONE_LIGHT = '#8a8e96';  // for light mode
+const COLOR_TERTIARY = '#5c6b32';
+const COLOR_SECONDARY = '#8ba83a';
+const COLOR_PRIMARY = '#bfe83a';
+const COLOR_COVERED = '#d1f43c';
 const STROKE = 'rgba(15, 23, 42, 0.4)';
 const STROKE_DARK = 'rgba(248, 250, 252, 0.15)';
 
@@ -121,7 +121,7 @@ export function BackZoomView({ data, onClose }: BackZoomViewProps) {
         {onClose && (
           <button
             onClick={onClose}
-            className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+            className="text-sm text-muted hover:text-content"
           >
             ← Back to body
           </button>
@@ -303,22 +303,22 @@ export function BackZoomView({ data, onClose }: BackZoomViewProps) {
       <div className="text-center min-h-[48px]">
         {hovered ? (
           <>
-            <div className="font-medium text-slate-800 dark:text-slate-200">
+            <div className="font-medium text-content">
               {MUSCLE_LABEL[hovered]}
             </div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">
+            <div className="text-sm text-muted">
               {hoverDescription}
             </div>
           </>
         ) : (
-          <div className="text-sm text-slate-400 dark:text-slate-500 italic">
+          <div className="text-sm text-faint italic">
             Hover a muscle for detail
           </div>
         )}
       </div>
 
       {/* Legend - same palette as main body map */}
-      <div className="flex justify-center flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex justify-center flex-wrap gap-3 text-xs text-muted">
         {[
           { color: COLOR_NONE, label: 'Not hit' },
           { color: COLOR_TERTIARY, label: '< 25%' },
@@ -328,7 +328,7 @@ export function BackZoomView({ data, onClose }: BackZoomViewProps) {
         ].map(({ color, label }) => (
           <div key={label} className="flex items-center gap-1.5">
             <span
-              className="inline-block w-3 h-3 rounded-sm border border-slate-400/50"
+              className="inline-block w-3 h-3 rounded-sm border border-line-strong"
               style={{ background: color }}
             />
             <span>{label}</span>

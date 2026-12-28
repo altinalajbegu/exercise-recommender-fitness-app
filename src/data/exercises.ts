@@ -52,6 +52,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'mid_chest', level: 'primary' },
       { muscle: 'lower_chest', level: 'secondary' },
+      { muscle: 'upper_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
       { muscle: 'triceps_medial_head', level: 'secondary' },
@@ -68,8 +69,10 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'intermediate',
     activations: [
       { muscle: 'upper_chest', level: 'primary' },
+      { muscle: 'mid_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['barbell', 'bench_incline'],
     alternativeIds: ['incline_dumbbell_press', 'low_to_high_cable_fly'],
@@ -83,8 +86,10 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'upper_chest', level: 'primary' },
+      { muscle: 'mid_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
     alternativeIds: ['incline_barbell_press', 'low_to_high_cable_fly'],
@@ -98,8 +103,10 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'mid_chest', level: 'primary' },
+      { muscle: 'lower_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_flat'],
     alternativeIds: ['barbell_bench_press', 'machine_chest_press'],
@@ -112,7 +119,10 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'intermediate',
     activations: [
       { muscle: 'lower_chest', level: 'primary' },
+      { muscle: 'mid_chest', level: 'secondary' },
+      { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['barbell', 'bench_decline'],
     alternativeIds: ['dip', 'cable_crossover_high_to_low'],
@@ -142,8 +152,10 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'mid_chest', level: 'primary' },
+      { muscle: 'lower_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['machine'],
     alternativeIds: ['dumbbell_bench_press', 'barbell_bench_press'],
@@ -157,6 +169,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'mid_chest', level: 'primary' },
+      { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['pec_deck'],
@@ -170,6 +183,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'upper_chest', level: 'primary' },
+      { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['incline_dumbbell_press', 'cable_fly_mid'],
@@ -183,6 +197,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'lower_chest', level: 'primary' },
+      { muscle: 'mid_chest', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['dip', 'decline_press'],
@@ -197,6 +212,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'mid_chest', level: 'primary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
       { muscle: 'rectus_abdominis', level: 'tertiary' },
     ],
     equipment: ['bodyweight'],
@@ -210,6 +226,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'mid_chest', level: 'primary' },
+      { muscle: 'front_delts', level: 'secondary' },
     ],
     equipment: ['machine'],
     alternativeIds: ['cable_fly_mid'],
@@ -227,7 +244,8 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'erectors', level: 'primary' },
       { muscle: 'glutes', level: 'primary' },
-      { muscle: 'hamstrings', level: 'primary' },
+      { muscle: 'hamstrings', level: 'secondary' },    // hip extends as knee extends — little length change
+      { muscle: 'quads', level: 'secondary' },         // knee extension off the floor
       { muscle: 'lats', level: 'secondary' },          // isometric — keeps bar in
       { muscle: 'upper_traps', level: 'secondary' },
       { muscle: 'mid_traps', level: 'secondary' },
@@ -247,9 +265,10 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lats', level: 'primary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
       { muscle: 'biceps_short_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
       { muscle: 'rhomboids', level: 'secondary' },
       { muscle: 'mid_traps', level: 'secondary' },
-      { muscle: 'rear_delts', level: 'tertiary' },
+      { muscle: 'rear_delts', level: 'secondary' },
     ],
     equipment: ['pullup_bar'],
     alternativeIds: ['lat_pulldown', 'chinup'],
@@ -262,9 +281,12 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'intermediate',
     activations: [
       { muscle: 'lats', level: 'primary' },
-      { muscle: 'biceps_long_head', level: 'primary' },
-      { muscle: 'biceps_short_head', level: 'primary' },
+      { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'biceps_short_head', level: 'secondary' },
       { muscle: 'brachialis', level: 'secondary' },
+      { muscle: 'rhomboids', level: 'secondary' },
+      { muscle: 'mid_traps', level: 'secondary' },
+      { muscle: 'rear_delts', level: 'secondary' },
     ],
     equipment: ['pullup_bar'],
     alternativeIds: ['pullup', 'lat_pulldown'],
@@ -280,8 +302,10 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lats', level: 'primary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
       { muscle: 'biceps_short_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
       { muscle: 'rhomboids', level: 'secondary' },
       { muscle: 'mid_traps', level: 'secondary' },
+      { muscle: 'rear_delts', level: 'secondary' },
     ],
     equipment: ['lat_pulldown'],
     alternativeIds: ['pullup', 'chinup'],
@@ -298,6 +322,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rhomboids', level: 'primary' },
       { muscle: 'rear_delts', level: 'secondary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
       { muscle: 'erectors', level: 'secondary' },
     ],
     equipment: ['barbell'],
@@ -316,6 +341,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lats', level: 'secondary' },
       { muscle: 'rear_delts', level: 'secondary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
     alternativeIds: ['barbell_row', 'seated_cable_row'],
@@ -328,11 +354,12 @@ export const EXERCISES: Exercise[] = [
     pattern: 'horizontal_pull',
     difficulty: 'beginner',
     activations: [
+      { muscle: 'lats', level: 'primary' },
       { muscle: 'mid_traps', level: 'primary' },
       { muscle: 'rhomboids', level: 'primary' },
-      { muscle: 'lats', level: 'secondary' },
       { muscle: 'rear_delts', level: 'secondary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['seated_row', 'cable'],
     alternativeIds: ['chest_supported_row', 'barbell_row'],
@@ -349,6 +376,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rhomboids', level: 'primary' },
       { muscle: 'rear_delts', level: 'secondary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['t_bar'],
     alternativeIds: ['barbell_row', 'chest_supported_row', 'seated_cable_row'],
@@ -364,7 +392,9 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lats', level: 'primary' },
       { muscle: 'mid_traps', level: 'secondary' },
       { muscle: 'rhomboids', level: 'secondary' },
+      { muscle: 'rear_delts', level: 'secondary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_flat'],
     alternativeIds: ['chest_supported_row', 'seated_cable_row'],
@@ -395,6 +425,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'lats', level: 'primary' },
       { muscle: 'lower_traps', level: 'secondary' },
+      { muscle: 'triceps_long_head', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['lat_pulldown'],
@@ -450,6 +481,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'hamstrings', level: 'primary' },
       { muscle: 'glutes', level: 'primary' },
       { muscle: 'erectors', level: 'secondary' },
+      { muscle: 'forearms', level: 'secondary' },
       { muscle: 'lats', level: 'tertiary' },
     ],
     equipment: ['barbell'],
@@ -470,8 +502,9 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'front_delts', level: 'primary' },
       { muscle: 'side_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
-      { muscle: 'triceps_long_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
       { muscle: 'upper_chest', level: 'secondary' },
+      { muscle: 'lower_traps', level: 'tertiary' },
     ],
     equipment: ['barbell'],
     alternativeIds: ['seated_dumbbell_press', 'machine_shoulder_press'],
@@ -486,6 +519,9 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'front_delts', level: 'primary' },
       { muscle: 'side_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
+      { muscle: 'upper_chest', level: 'secondary' },
+      { muscle: 'lower_traps', level: 'tertiary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
     alternativeIds: ['overhead_press', 'machine_shoulder_press'],
@@ -500,6 +536,9 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'front_delts', level: 'primary' },
       { muscle: 'side_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
+      { muscle: 'upper_chest', level: 'secondary' },
+      { muscle: 'lower_traps', level: 'tertiary' },
     ],
     equipment: ['machine'],
     alternativeIds: ['seated_dumbbell_press', 'overhead_press'],
@@ -512,6 +551,8 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'side_delts', level: 'primary' },
+      { muscle: 'front_delts', level: 'tertiary' },
+      { muscle: 'upper_traps', level: 'tertiary' },
     ],
     equipment: ['dumbbell'],
     alternativeIds: ['cable_lateral_raise', 'machine_lateral_raise'],
@@ -525,6 +566,8 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'side_delts', level: 'primary' },
+      { muscle: 'front_delts', level: 'tertiary' },
+      { muscle: 'upper_traps', level: 'tertiary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['dumbbell_lateral_raise'],
@@ -538,6 +581,8 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'side_delts', level: 'primary' },
+      { muscle: 'front_delts', level: 'tertiary' },
+      { muscle: 'upper_traps', level: 'tertiary' },
     ],
     equipment: ['machine'],
     alternativeIds: ['dumbbell_lateral_raise', 'cable_lateral_raise'],
@@ -551,6 +596,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'rear_delts', level: 'primary' },
       { muscle: 'mid_traps', level: 'secondary' },
+      { muscle: 'rhomboids', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
     alternativeIds: ['reverse_pec_deck', 'face_pull'],
@@ -563,6 +609,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'beginner',
     activations: [
       { muscle: 'front_delts', level: 'primary' },
+      { muscle: 'upper_chest', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
     alternativeIds: ['seated_dumbbell_press'],
@@ -597,6 +644,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'biceps_long_head', level: 'primary' },
       { muscle: 'biceps_short_head', level: 'primary' },
       { muscle: 'brachialis', level: 'secondary' },
+      { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['ez_bar'],
     alternativeIds: ['barbell_curl', 'dumbbell_curl'],
@@ -612,6 +660,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'biceps_long_head', level: 'primary' },
       { muscle: 'biceps_short_head', level: 'primary' },
       { muscle: 'brachialis', level: 'secondary' },
+      { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
     alternativeIds: ['barbell_curl', 'incline_dumbbell_curl'],
@@ -625,6 +674,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'biceps_long_head', level: 'primary' },
       { muscle: 'biceps_short_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['dumbbell', 'bench_incline'],
     alternativeIds: ['dumbbell_curl', 'cable_curl'],
@@ -669,6 +719,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'biceps_short_head', level: 'primary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['barbell_curl', 'dumbbell_curl'],
@@ -686,6 +737,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'triceps_lateral_head', level: 'primary' },
       { muscle: 'triceps_medial_head', level: 'primary' },
+      { muscle: 'triceps_long_head', level: 'secondary' },
       { muscle: 'mid_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
     ],
@@ -728,6 +780,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'triceps_long_head', level: 'primary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['dumbbell'],
     alternativeIds: ['cable_overhead_tricep_extension', 'skull_crusher'],
@@ -742,6 +795,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'triceps_long_head', level: 'primary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['cable'],
     alternativeIds: ['overhead_tricep_extension', 'skull_crusher'],
@@ -755,6 +809,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'triceps_long_head', level: 'primary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['ez_bar', 'bench_flat'],
     alternativeIds: ['overhead_tricep_extension', 'cable_overhead_tricep_extension'],
@@ -773,8 +828,8 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'quads', level: 'primary' },
       { muscle: 'glutes', level: 'primary' },
       { muscle: 'adductors', level: 'secondary' },
-      { muscle: 'hamstrings', level: 'secondary' },
       { muscle: 'erectors', level: 'secondary' },
+      { muscle: 'hamstrings', level: 'tertiary' },   // dynamic stabilizer — co-contract, minimal length change
       { muscle: 'rectus_abdominis', level: 'tertiary' },
     ],
     equipment: ['barbell', 'squat_rack'],
@@ -789,6 +844,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'quads', level: 'primary' },
       { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'adductors', level: 'secondary' },
       { muscle: 'erectors', level: 'secondary' },
       { muscle: 'rectus_abdominis', level: 'secondary' },
     ],
@@ -1054,6 +1110,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'mid_traps', level: 'secondary' },
       { muscle: 'rear_delts', level: 'secondary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['barbell', 'landmine'],
     alternativeIds: ['single_arm_dumbbell_row', 't_bar_row'],
@@ -1066,9 +1123,11 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'intermediate',
     activations: [
       { muscle: 'erectors', level: 'primary' },
-      { muscle: 'lats', level: 'primary' },
+      { muscle: 'lats', level: 'secondary' },
+      { muscle: 'upper_traps', level: 'secondary' },
       { muscle: 'mid_traps', level: 'secondary' },
       { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'hamstrings', level: 'secondary' },
       { muscle: 'forearms', level: 'secondary' },
     ],
     equipment: ['barbell', 'squat_rack'],
@@ -1087,6 +1146,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'rhomboids', level: 'primary' },
       { muscle: 'rear_delts', level: 'secondary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['barbell', 'squat_rack'],
     alternativeIds: ['barbell_row', 'seated_cable_row'],
@@ -1180,6 +1240,7 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'side_delts', level: 'primary' },
       { muscle: 'upper_traps', level: 'primary' },
       { muscle: 'biceps_long_head', level: 'secondary' },
+      { muscle: 'brachialis', level: 'secondary' },
     ],
     equipment: ['barbell', 'ez_bar'],
     alternativeIds: ['dumbbell_lateral_raise', 'cable_lateral_raise'],
@@ -1210,7 +1271,7 @@ export const EXERCISES: Exercise[] = [
     activations: [
       { muscle: 'hamstrings', level: 'primary' },
       { muscle: 'glutes', level: 'primary' },
-      { muscle: 'erectors', level: 'primary' },
+      { muscle: 'erectors', level: 'secondary' },
     ],
     equipment: ['barbell', 'squat_rack'],
     alternativeIds: ['romanian_deadlift', 'dumbbell_rdl'],
@@ -1237,7 +1298,7 @@ export const EXERCISES: Exercise[] = [
     difficulty: 'advanced',
     activations: [
       { muscle: 'hamstrings', level: 'primary' },
-      { muscle: 'glutes', level: 'secondary' },
+      { muscle: 'glutes', level: 'tertiary' },   // isometric hip-extension hold — no hypertrophy outcome
     ],
     equipment: ['bodyweight', 'glute_ham_developer'],
     alternativeIds: ['leg_curl_lying', 'romanian_deadlift'],
@@ -1261,19 +1322,8 @@ export const EXERCISES: Exercise[] = [
     alternativeIds: ['straight_arm_pulldown'],
     notes: 'Crosses chest and back work — useful filler when both regions are partial',
   },
-  {
-    id: 'high_to_low_cable_fly',
-    name: 'High-to-Low Cable Fly',
-    type: 'isolation',
-    pattern: 'isolation',
-    difficulty: 'beginner',
-    activations: [
-      { muscle: 'lower_chest', level: 'primary' },
-      { muscle: 'mid_chest', level: 'secondary' },
-    ],
-    equipment: ['cable'],
-    alternativeIds: ['cable_fly_mid', 'low_to_high_cable_fly'],
-  },
+  // NOTE: 'high_to_low_cable_fly' was removed in the 2026-06 audit —
+  // it duplicated 'cable_crossover_high_to_low'. See docs/exercise-audit.md.
 
   // CORE — ab wheel, dragon flag (brutal isolations)
   {
@@ -1304,23 +1354,13 @@ export const EXERCISES: Exercise[] = [
       { muscle: 'lower_chest', level: 'secondary' },
       { muscle: 'front_delts', level: 'secondary' },
       { muscle: 'triceps_lateral_head', level: 'secondary' },
+      { muscle: 'triceps_medial_head', level: 'secondary' },
     ],
     equipment: ['machine'],
     alternativeIds: ['barbell_bench_press', 'dumbbell_bench_press', 'machine_chest_press'],
   },
-  {
-    id: 'cable_pullover',
-    name: 'Straight-Arm Cable Pullover',
-    type: 'isolation',
-    pattern: 'isolation',
-    difficulty: 'beginner',
-    activations: [
-      { muscle: 'lats', level: 'primary' },
-      { muscle: 'triceps_long_head', level: 'secondary' },
-    ],
-    equipment: ['cable'],
-    alternativeIds: ['straight_arm_pulldown', 'dumbbell_pullover'],
-  },
+  // NOTE: 'cable_pullover' was removed in the 2026-06 audit — it
+  // duplicated 'straight_arm_pulldown'. See docs/exercise-audit.md.
 
   // ============================================================
   // ADDITIONAL FILLERS — added v22 based on user feedback that some

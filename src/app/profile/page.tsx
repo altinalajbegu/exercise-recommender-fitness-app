@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { motion } from 'motion/react';
 import {
   getProfile,
   saveProfile,
@@ -13,6 +14,8 @@ import {
   DEFAULT_CALORIE_ADJUSTMENT,
 } from '@/repositories/profile';
 import { db } from '@/repositories/db';
+import { MultiSplitEditor } from '@/components/MultiSplitEditor';
+import { AppSettings } from '@/components/AppSettings';
 import type { UserProfile, Sex, ActivityLevel, Goal } from '@/types';
 
 /**
@@ -82,17 +85,17 @@ export default function ProfilePage() {
   }, [draft]);
 
   if (stored === undefined) {
-    return <div className="text-slate-500">Loading...</div>;
+    return <div className="text-muted">Loading...</div>;
   }
 
   if (!stored) {
     return (
       <div className="space-y-3">
         <h1 className="text-2xl font-semibold">Profile</h1>
-        <p className="text-slate-500">No profile yet — finish onboarding first.</p>
+        <p className="text-muted">No profile yet — finish onboarding first.</p>
         <Link
           href="/onboarding"
-          className="inline-block px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-md text-sm"
+          className="inline-block px-4 py-2 bg-accent text-accent-foreground rounded-md text-sm"
         >
           Go to onboarding →
         </Link>
@@ -137,9 +140,10 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6 pb-24">
       <header>
-        <h1 className="text-2xl font-semibold">Profile</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Edit your stats and macro preferences. Targets recompute as you change inputs.
+        <h1 className="font-display text-5xl font-black tracking-tight">Profile.</h1>
+        <p className="text-sm text-muted mt-1">
+          Your stats, training split, and app settings. Targets recompute as
+          you change inputs.
         </p>
       </header>
 
@@ -153,7 +157,7 @@ export default function ProfilePage() {
               value={draft.name ?? ''}
               onChange={(e) => update('name', e.target.value)}
               placeholder="What should we call you?"
-              className="w-full px-3 py-2 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded-md border border-line bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </Section>
 
@@ -241,7 +245,7 @@ export default function ProfilePage() {
                     { value: 'light', label: 'Light (1-3 workouts/week)' },
                     { value: 'moderate', label: 'Moderate (3-5 workouts/week)' },
                     { value: 'very_active', label: 'Very active (6-7 workouts/week)' },
-                    { value: 'extra_active', label: 'Extra active (physical job + training)' },
+                    { value: 'extremely_active', label: 'Extra active (physical job + training)' },
                   ]}
                 />
               </FieldRow>
@@ -289,18 +293,33 @@ export default function ProfilePage() {
               weightKg={draft.weightKg}
               useImperial={useImperial}
             />
-            <div className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+            <div className="text-xs text-muted mt-2">
               Carbs and fat are computed from your remaining calories
               after protein. Default fat is {DEFAULT_FAT_PER_KG} g/kg
               (~0.36 g/lb) for hormonal health.
             </div>
           </Section>
 
+          {/* Training split — full multi-split manager, moved here from /split. */}
+          <Section title="Training split">
+            <p className="text-xs text-muted mb-4">
+              Save multiple splits and switch the active one (the recommender
+              uses the active split). Tap a day to set its label and muscle
+              groups.
+            </p>
+            <MultiSplitEditor />
+          </Section>
+
+          {/* Settings subsection — theme + API key (former /settings route). */}
+          <Section title="Settings">
+            <AppSettings />
+          </Section>
+
           {/* Reset link at bottom */}
           <div className="pt-2">
             <button
               onClick={onReset}
-              className="text-sm text-slate-500 dark:text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 underline-offset-2 hover:underline"
+              className="text-sm text-muted hover:text-rose-500 dark:hover:text-rose-400 underline-offset-2 hover:underline"
             >
               Reset profile and re-do onboarding
             </button>
@@ -315,21 +334,21 @@ export default function ProfilePage() {
 
       {/* Sticky save bar */}
       {isDirty && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 shadow-lg">
-          <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-            <div className="text-sm text-slate-600 dark:text-slate-400">
+        <div className="fixed bottom-[68px] left-0 right-0 z-30 bg-surface border-t border-line shadow-lg">
+          <div className="max-w-[430px] mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div className="text-sm text-muted">
               Unsaved changes
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={onDiscard}
-                className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md"
+                className="px-4 py-2 text-sm text-content hover:bg-surface-muted rounded-md"
               >
                 Discard
               </button>
               <button
                 onClick={onSave}
-                className="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded-md font-medium"
+                className="px-4 py-2 bg-accent text-accent-foreground text-sm rounded-md font-medium"
               >
                 Save changes
               </button>
@@ -375,7 +394,7 @@ function ProteinSlider({
         <label className="text-sm font-medium">Protein target</label>
         <div className="text-sm tabular-nums">
           <span className="font-semibold">{totalGrams}g</span>
-          <span className="text-slate-500 dark:text-slate-400 ml-2">
+          <span className="text-muted ml-2">
             ({perPoundLabel})
           </span>
         </div>
@@ -387,19 +406,19 @@ function ProteinSlider({
         step={STEP}
         value={value}
         onChange={(e) => onChange(parseFloat(e.target.value))}
-        className="w-full accent-blue-500"
+        className="w-full accent-[#d1f43c]"
       />
-      <div className="flex justify-between text-xs text-slate-400 dark:text-slate-500">
+      <div className="flex justify-between text-xs text-faint">
         <span>1.2 g/kg (low)</span>
         <span>2.0 (standard)</span>
         <span>2.5 (high)</span>
       </div>
-      <div className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
+      <div className="text-xs text-muted leading-relaxed pt-1">
         Morton et al. 2018 meta-analysis identified ~1.6 g/kg as the
         ceiling for muscle protein synthesis benefit. Most lifters land
         between 1.6–2.2 g/kg. Higher than 2.5 g/kg is wasteful.
         {value === DEFAULT_PROTEIN_PER_KG && (
-          <span className="text-slate-400 dark:text-slate-500"> (Default: {DEFAULT_PROTEIN_PER_KG} g/kg)</span>
+          <span className="text-faint"> (Default: {DEFAULT_PROTEIN_PER_KG} g/kg)</span>
         )}
       </div>
     </div>
@@ -416,33 +435,33 @@ function PreviewCard({
   targets: ReturnType<typeof computeTargets> | null;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-4 md:sticky md:top-20">
-      <div className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-3">
+    <div className="rounded-xl border border-line bg-surface p-4 md:sticky md:top-20">
+      <div className="text-xs uppercase tracking-wide text-muted font-semibold mb-3">
         Computed targets
       </div>
       {!targets ? (
-        <div className="text-sm text-slate-500 italic">
+        <div className="text-sm text-muted italic">
           Enter valid stats to see targets.
         </div>
       ) : (
         <div className="space-y-3">
           <div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">Calories</div>
+            <div className="text-xs text-muted">Calories</div>
             <div className="text-2xl font-bold tabular-nums">
               {targets.calorieTargetKcal.toLocaleString()}
-              <span className="text-sm text-slate-400 font-normal ml-1">kcal/day</span>
+              <span className="text-sm text-faint font-normal ml-1">kcal/day</span>
             </div>
           </div>
 
-          <div className="text-xs text-slate-400 dark:text-slate-500">
+          <div className="text-xs text-faint">
             BMR {targets.bmrKcal.toLocaleString()} ·{' '}
             TDEE {targets.tdeeKcal.toLocaleString()}
           </div>
 
-          <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-            <MacroRow label="Protein" grams={targets.proteinG} color="bg-pink-500" />
-            <MacroRow label="Carbs" grams={targets.carbsG} color="bg-amber-500" />
-            <MacroRow label="Fat" grams={targets.fatG} color="bg-emerald-500" />
+          <div className="space-y-1.5 pt-2 border-t border-line">
+            <MacroRow label="Protein" grams={targets.proteinG} color="bg-accent" />
+            <MacroRow label="Carbs" grams={targets.carbsG} color="bg-accent" />
+            <MacroRow label="Fat" grams={targets.fatG} color="bg-accent" />
           </div>
         </div>
       )}
@@ -465,7 +484,7 @@ function MacroRow({
       <span className="text-sm flex-1">{label}</span>
       <span className="text-sm font-semibold tabular-nums">
         {grams}
-        <span className="text-xs text-slate-400 font-normal">g</span>
+        <span className="text-xs text-faint font-normal">g</span>
       </span>
     </div>
   );
@@ -484,10 +503,10 @@ function Section({
 }) {
   return (
     <section>
-      <h2 className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 font-semibold mb-2">
+      <h2 className="text-xs uppercase tracking-wide text-muted font-semibold mb-2">
         {title}
       </h2>
-      <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4">
+      <div className="rounded-lg border border-line bg-surface p-4">
         {children}
       </div>
     </section>
@@ -503,7 +522,7 @@ function FieldRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 flex-wrap">
-      <label className="text-sm font-medium text-slate-700 dark:text-slate-300 min-w-[100px]">
+      <label className="text-sm font-medium text-content min-w-[100px]">
         {label}
       </label>
       <div className="flex-1 min-w-[160px]">{children}</div>
@@ -526,21 +545,52 @@ function NumberInput({
   onChange: (v: number) => void;
   unit?: string;
 }) {
+  // Free-typing fix: keep a local string draft so the field can be
+  // cleared and edited digit-by-digit. We only push a value up while
+  // it's a valid in-range number (keeps the live target preview
+  // responsive), and clamp/commit on blur. The old code clamped on
+  // every keystroke, so typing "18" into a min-13 field snapped to 13.
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const onBlur = () => {
+    const v = parseFloat(draft);
+    if (isNaN(v)) {
+      setDraft(String(value)); // revert empty/garbage to last good value
+      return;
+    }
+    const clamped = Math.max(min, Math.min(max, v));
+    onChange(clamped);
+    setDraft(String(clamped));
+  };
+
   return (
     <div className="flex items-center gap-2">
       <input
         type="number"
-        value={value}
+        inputMode="numeric"
+        value={draft}
         min={min}
         max={max}
         step={step}
         onChange={(e) => {
-          const v = parseFloat(e.target.value);
-          if (!isNaN(v)) onChange(v);
+          const next = e.target.value;
+          setDraft(next);
+          // Commit live only when fully valid & in range — otherwise
+          // wait for blur so partial input ("1", "") isn't clamped.
+          const v = parseFloat(next);
+          if (!isNaN(v) && v >= min && v <= max) onChange(v);
         }}
-        className="w-24 px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500"
+        onBlur={onBlur}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        }}
+        className="w-24 px-2 py-1.5 rounded-md border border-line bg-surface text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-accent"
       />
-      {unit && <span className="text-xs text-slate-500 dark:text-slate-400">{unit}</span>}
+      {unit && <span className="text-xs text-muted">{unit}</span>}
     </div>
   );
 }
@@ -554,22 +604,38 @@ function SegmentedControl<T extends string>({
   onChange: (v: T) => void;
   options: Array<{ value: T; label: string }>;
 }) {
+  // Unique per instance so the sliding highlight doesn't jump between
+  // different segmented controls on the page.
+  const layoutId = useId();
   return (
-    <div className="inline-flex rounded-md border border-slate-300 dark:border-slate-600 overflow-hidden">
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          onClick={() => onChange(opt.value)}
-          className={
-            'px-3 py-1.5 text-sm transition-colors ' +
-            (value === opt.value
-              ? 'bg-blue-500 text-white'
-              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800')
-          }
-        >
-          {opt.label}
-        </button>
-      ))}
+    <div className="relative inline-flex rounded-md border border-line overflow-hidden bg-surface">
+      {options.map((opt) => {
+        const active = value === opt.value;
+        return (
+          <motion.button
+            key={opt.value}
+            onClick={() => onChange(opt.value)}
+            whileTap={{ scale: 0.96 }}
+            className="relative px-3 py-1.5 text-sm"
+          >
+            {active && (
+              <motion.span
+                layoutId={layoutId}
+                className="absolute inset-0 bg-accent"
+                transition={{ type: 'spring', stiffness: 500, damping: 34 }}
+              />
+            )}
+            <span
+              className={
+                'relative z-10 ' +
+                (active ? 'text-accent-foreground font-semibold' : 'text-muted')
+              }
+            >
+              {opt.label}
+            </span>
+          </motion.button>
+        );
+      })}
     </div>
   );
 }
@@ -587,7 +653,7 @@ function SelectInput<T extends string>({
     <select
       value={value}
       onChange={(e) => onChange(e.target.value as T)}
-      className="w-full px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+      className="w-full px-2 py-1.5 rounded-md border border-line bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-accent"
     >
       {options.map((opt) => (
         <option key={opt.value} value={opt.value}>

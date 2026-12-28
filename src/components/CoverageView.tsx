@@ -133,28 +133,28 @@ export function CoverageView({
 
         <div className="space-y-3">
           {clickInfo && (
-            <div className="rounded-md bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-3 text-sm">
+            <div className="rounded-md bg-surface-muted border border-line p-3 text-sm">
               <div className="flex items-baseline justify-between mb-1">
                 <span className="font-medium">{clickInfo.title}</span>
                 <button
                   onClick={() => setClickInfo(null)}
-                  className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                  className="text-xs text-faint hover:text-content"
                   aria-label="Close"
                 >
                   ✕
                 </button>
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
+              <div className="text-xs text-muted">
                 {clickInfo.detail}
               </div>
               {clickInfo.note && (
-                <div className="text-xs text-slate-400 dark:text-slate-500 mt-1.5 italic">
+                <div className="text-xs text-faint mt-1.5 italic">
                   {clickInfo.note}
                 </div>
               )}
             </div>
           )}
-          <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+          <h3 className="text-sm font-semibold text-muted uppercase tracking-wide">
             Muscle detail
           </h3>
           <MuscleRankingList
@@ -171,14 +171,14 @@ export function CoverageView({
       {/* Zoom modal — overlays everything when a back region is clicked */}
       {zoomOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
           onClick={() => setZoomOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-label="Upper back detail view"
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-lg shadow-2xl max-w-md w-full p-6"
+            className="bg-surface rounded-lg shadow-2xl max-w-md w-full p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <BackZoomView

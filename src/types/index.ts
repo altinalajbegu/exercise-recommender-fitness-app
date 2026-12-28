@@ -186,16 +186,34 @@ export interface Exercise {
 // LOGGING (workouts)
 // ============================================================
 //
-// Per the user's explicit decision: NO sets/reps/weight tracking.
-// We log exercise name and timestamp. That's it. This is a real
-// constraint — it means we can't do progressive overload tracking,
-// but it also means the UX is dead simple.
+// Logging granularity: exercise + SET COUNT + REPS (no weight yet).
+//
+// Decision revisited 2026-06-18 with the owner (this reopens the old
+// "name only" lock): name-only made every weekly-volume number a proxy
+// — each logged exercise was ASSUMED to be 3 sets — which undercut the
+// volume-landmark and trend charts that the science leans on. We now
+// record real sets + reps, but keep entry near-zero-friction by
+// PRE-FILLING both from the exercise's suggested scheme (schemes.ts)
+// and, on repeat logs, from the last time you did that lift. You only
+// touch the steppers if you went off-plan.
+//
+// Weight is still deliberately OUT: it has no smart default on the
+// first entry of a lift, so it's the only field with real friction —
+// revisit only if progressive-overload tracking becomes a goal.
+//
+// `sets`/`reps` are OPTIONAL so logs written before this change (and
+// pure-logic test fixtures) read back as the old implicit 3-set
+// assumption via `?? SETS_PER_LOGGED_EXERCISE`. Reps feeds no volume
+// math (volume is set-based) — it's a record + a light overload
+// signal — so it's allowed to be absent.
 
 export interface LoggedExercise {
   id: string;                    // unique per log entry
   exerciseId: string;            // FK to Exercise.id
   sessionId: string;             // FK to WorkoutSession.id
   loggedAt: number;              // epoch ms — order matters within a session
+  sets?: number;                 // working sets; scheme-default, fallback 3
+  reps?: number;                 // representative reps/set; scheme midpoint
 }
 
 export interface WorkoutSession {
@@ -206,6 +224,16 @@ export interface WorkoutSession {
   endedAt?: number;              // epoch ms, undefined while in progress
   // Exercises live in their own table keyed by sessionId — we don't
   // embed them here so we can query/update them independently.
+}
+
+// A logged exercise flattened with the local DATE of the session it
+// belongs to. The transport shape between the workout repository (which
+// joins logs to their session's date) and pure-logic trend bucketing,
+// so the lib never has to know how logs map to days.
+export interface TrainingLogEntry {
+  date: string;                  // "YYYY-MM-DD" (local), from the session
+  exerciseId: string;            // FK to Exercise.id
+  sets?: number;                 // working sets for this log (default 3 if absent)
 }
 
 // ============================================================

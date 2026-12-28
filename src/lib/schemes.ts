@@ -96,3 +96,29 @@ export function suggestedSchemeFor(exercise: Exercise): SuggestedScheme {
     effort: 'Take each set to within 1-2 reps of failure',
   };
 }
+
+/**
+ * Default LOGGED set count for an exercise — the low end of the
+ * scheme's set range ("3-4" → 3). This pre-fills the set stepper so
+ * logging needs zero thought in the common case; the user only bumps
+ * it if they did more/fewer. Falls back to 3 (the historical
+ * SETS_PER_LOGGED_EXERCISE assumption) if the scheme can't be parsed.
+ */
+export function defaultSetsFor(scheme: SuggestedScheme): number {
+  const n = parseInt(scheme.sets, 10);
+  return Number.isFinite(n) && n > 0 ? n : 3;
+}
+
+/**
+ * Default LOGGED reps for an exercise — the rounded midpoint of the
+ * scheme's rep range ("6-10" → 8, "12-20" → 16). Exercise-aware for
+ * free: abs/calves schemes are high-rep, compounds low-rep, so the
+ * pre-filled value already lands in the right zone. Single rep ranges
+ * ("12") return as-is; unparseable ranges fall back to 10.
+ */
+export function defaultRepsFor(scheme: SuggestedScheme): number {
+  const nums = (scheme.reps.match(/\d+/g) ?? []).map(Number);
+  if (nums.length === 0) return 10;
+  if (nums.length === 1) return nums[0];
+  return Math.round((nums[0] + nums[1]) / 2);
+}
